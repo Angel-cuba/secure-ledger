@@ -1,0 +1,32 @@
+# Operating system
+.DS_Store
+Thumbs.db
+
+# IDE and editors
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Java and Maven
+target/
+*.class
+
+# Node.js and frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.bak
