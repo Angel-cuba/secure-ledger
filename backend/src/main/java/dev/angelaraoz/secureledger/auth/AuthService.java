@@ -4,8 +4,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.angelaraoz.secureledger.auth.dto.LoginRequest;
+import dev.angelaraoz.secureledger.auth.dto.AuthResponse;
 import dev.angelaraoz.secureledger.auth.dto.RegisterRequest;
-import dev.angelaraoz.secureledger.auth.dto.RegisterResponse;
+import dev.angelaraoz.secureledger.security.JwtService;
 import dev.angelaraoz.secureledger.user.User;
 import dev.angelaraoz.secureledger.user.UserRepository;
 
@@ -14,17 +16,19 @@ public class AuthService {
     
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    
+    private final JwtService jwtService;
     public AuthService(
         UserRepository userRepository,
-        PasswordEncoder passwordEncoder
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService   
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
     }
     
     @Transactional 
-    public RegisterResponse register(RegisterRequest request) {
+    public AuthResponse register(RegisterRequest request) {
         
         // Validate username and password
         // Check if username already exists
@@ -48,8 +52,37 @@ public class AuthService {
         
         User savedUser = userRepository.save(user);
         
-        return new RegisterResponse(savedUser.getId(), savedUser.getUsername());
+        return generateAuthResponse(savedUser.getId(), savedUser.getUsername());
         
-    }   
+    }  
+    
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        
+        // Validate username and password
+        if(request.password().length() < 6) {
+            throw new IllegalArgumentException("Password must be at least 6 characters long");
+        }
+        
+        // Check if the username exists in the database
+        User user = userRepository.findByUsername(request.username())
+            .orElseThrow(() -> new IllegalArgumentException("Invalid username or it does not exist"));
+        
+        
+        // Check if the password matches the stored password hash  
+        if(!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Invalid password");
+        }
+        
+        return generateAuthResponse(user.getId(), user.getUsername());
+    } 
+    
+    private AuthResponse generateAuthResponse(Long userId, String username) {
+        // Generate a JWT token for the user
 
+        return new AuthResponse(
+            jwtService.generateToken(userId, username),
+            "Bearer"
+        );
+    }
 }
