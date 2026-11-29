@@ -17,7 +17,7 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "transactions")
-public class Transactions {
+public class Transaction {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -69,10 +69,10 @@ public class Transactions {
     )
     private Instant createdAt;
 
-    protected Transactions() {
+    protected Transaction() {
     }
 
-    public Transactions(
+    public Transaction(
         User user,
         BigDecimal amount,
         String currency,

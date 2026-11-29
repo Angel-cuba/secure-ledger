@@ -3,6 +3,9 @@
 Thumbs.db
 
 # IDE and editors
+.qodo/
+.cursor/
+.aider*
 .idea/
 .vscode/
 *.iml
