@@ -59,6 +59,31 @@ public class TransactionService {
             .findByUserId(user.getId(), pageable)
             .map(transactionMapper::toResponse);
     }
+    
+    @Transactional(readOnly = true)
+    public Page<TransactionResponse> getTransactionsByDateRange(
+        Long userId,
+        Instant startDate,
+        Instant endDate,
+        Pageable pageable
+    ) {
+        if (!startDate.isBefore(endDate)) {
+            throw new IllegalArgumentException(
+                "Start date must be before end date"
+            );
+        }
+
+        User user = findUser(userId);
+
+        return transactionRepository
+            .findByUserIdAndDateRange(
+                user.getId(),
+                startDate,
+                endDate,
+                pageable
+            )
+            .map(transactionMapper::toResponse);
+    }
 
     private User findUser(Long userId) {
         return userRepository.findUserById(userId)

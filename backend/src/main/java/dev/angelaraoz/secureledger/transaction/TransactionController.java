@@ -16,6 +16,12 @@ import dev.angelaraoz.secureledger.transaction.dto.TransactionRequest;
 import dev.angelaraoz.secureledger.transaction.dto.TransactionResponse;
 import jakarta.validation.Valid;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import dev.angelaraoz.secureledger.transaction.dto.PageResponse;
+
 @RestController 
 @RequestMapping ("/api/v1/transactions")
 public class TransactionController {
@@ -48,4 +54,67 @@ public class TransactionController {
          Long userId = Long.valueOf(jwt.getSubject());
          return ResponseEntity.ok(transactionService.getTransactions(userId, Pageable.unpaged()));
      }
+    
+    @GetMapping("/sorting")
+    public ResponseEntity<PageResponse<TransactionResponse>> getTransactions(
+        @AuthenticationPrincipal Jwt jwt,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "10") int size,
+        @RequestParam(defaultValue = "createdAt,desc") String sort
+    ) {
+
+        Long userId = Long.valueOf(jwt.getSubject());
+
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                "Invalid pagination parameters"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+            page,
+            size,
+            buildSort(sort)
+        );
+
+        Page<TransactionResponse> transactions =
+            transactionService.getTransactions(userId, pageable);
+
+        return ResponseEntity.ok(
+            PageResponse.from(transactions)
+        );
+    }
+private Sort buildSort(String sort) {
+
+    String[] parts = sort.split(",", -1);
+
+    if (parts.length != 2) {
+        throw new IllegalArgumentException(
+            "Sort must follow the format field,direction"
+        );
+    }
+
+    String field = parts[0];
+    String direction = parts[1];
+
+    if (!field.equals("createdAt") && !field.equals("amount")) {
+        throw new IllegalArgumentException(
+            "Unsupported sorting field"
+        );
+    }
+
+    if (!direction.equalsIgnoreCase("asc")
+        && !direction.equalsIgnoreCase("desc")) {
+
+        throw new IllegalArgumentException(
+            "Unsupported sorting direction"
+        );
+    }
+
+    Sort.Direction sortDirection =
+        Sort.Direction.fromString(direction);
+
+    return Sort.by(sortDirection, field)
+        .and(Sort.by(sortDirection, "id"));
+}
 }
