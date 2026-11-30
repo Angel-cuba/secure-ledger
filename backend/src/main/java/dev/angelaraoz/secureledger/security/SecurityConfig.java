@@ -29,7 +29,9 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-        HttpSecurity http
+        HttpSecurity http,
+        JwtAuthenticationEntryPoint authenticationEntryPoint,
+        JwtAccessDeniedHandler accessDeniedHandler
     ) throws Exception {
 
         return http
@@ -48,8 +50,14 @@ public class SecurityConfig {
                  .requestMatchers("/actuator/health").permitAll()
                 .anyRequest().authenticated()
             )
-            .oauth2ResourceServer(oauth2 ->
-                oauth2.jwt(Customizer.withDefaults())
+            .exceptionHandling(exception -> exception
+                .authenticationEntryPoint(authenticationEntryPoint)
+                .accessDeniedHandler(accessDeniedHandler)
+            )   
+            .oauth2ResourceServer(oauth2 -> oauth2
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler)
+                    .jwt(Customizer.withDefaults())
             )
             .build();
     }

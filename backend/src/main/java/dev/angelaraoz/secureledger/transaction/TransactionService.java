@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.angelaraoz.secureledger.exception.BadRequestException;
 import dev.angelaraoz.secureledger.transaction.dto.TransactionRequest;
 import dev.angelaraoz.secureledger.transaction.dto.TransactionResponse;
 import dev.angelaraoz.secureledger.user.User;
@@ -68,7 +69,7 @@ public class TransactionService {
         Pageable pageable
     ) {
         if (!startDate.isBefore(endDate)) {
-            throw new IllegalArgumentException(
+            throw new BadRequestException(
                 "Start date must be before end date"
             );
         }

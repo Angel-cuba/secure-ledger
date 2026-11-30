@@ -6,6 +6,7 @@ import java.util.Locale;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import dev.angelaraoz.secureledger.exception.BadRequestException;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -51,7 +52,7 @@ public record TransactionRequest(
             try {
                 Currency.getInstance(currency);
                 return true;
-            } catch (IllegalArgumentException exception) {
+            } catch (BadRequestException exception) {
                 return false;
             }
         }

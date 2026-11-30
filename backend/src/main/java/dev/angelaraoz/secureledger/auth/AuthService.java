@@ -1,5 +1,8 @@
 package dev.angelaraoz.secureledger.auth;
 
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -7,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.angelaraoz.secureledger.auth.dto.LoginRequest;
 import dev.angelaraoz.secureledger.auth.dto.AuthResponse;
 import dev.angelaraoz.secureledger.auth.dto.RegisterRequest;
+import dev.angelaraoz.secureledger.exception.BadRequestException;
+import dev.angelaraoz.secureledger.exception.DuplicateUsernameException;
 import dev.angelaraoz.secureledger.security.JwtService;
 import dev.angelaraoz.secureledger.user.User;
 import dev.angelaraoz.secureledger.user.UserRepository;
@@ -17,6 +22,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    
     public AuthService(
         UserRepository userRepository,
         PasswordEncoder passwordEncoder,
@@ -33,13 +39,13 @@ public class AuthService {
         // Validate username and password
         // Check if username already exists
         if (userRepository.existsByUsername(request.username())) {
-            throw new IllegalArgumentException("Username already exists");
+            throw new DuplicateUsernameException();
         }
         
-        // Check if password is at least 6 characters long
-        if(request.password().length() < 6) {
-            throw new IllegalArgumentException("Password must be at least 6 characters long");
-        }
+        // Checking password
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BadRequestException("Password must not exceed 72 bytes");
+            }
         
         // Encode the password
         String passwordHash = passwordEncoder.encode(request.password());
@@ -60,18 +66,20 @@ public class AuthService {
     public AuthResponse login(LoginRequest request) {
         
         // Validate username and password
-        if(request.password().length() < 6) {
-            throw new IllegalArgumentException("Password must be at least 6 characters long");
-        }
+        if(request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new BadCredentialsException(
+                "Invalid password size"
+            );
+        } 
         
         // Check if the username exists in the database
         User user = userRepository.findByUsername(request.username())
-            .orElseThrow(() -> new IllegalArgumentException("Invalid username or it does not exist"));
+            .orElseThrow(() -> new BadRequestException("Invalid username or it does not exist"));
         
         
         // Check if the password matches the stored password hash  
         if(!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new IllegalArgumentException("Invalid password");
+            throw new BadRequestException("Invalid password");
         }
         
         return generateAuthResponse(user.getId(), user.getUsername());
@@ -79,7 +87,6 @@ public class AuthService {
     
     private AuthResponse generateAuthResponse(Long userId, String username) {
         // Generate a JWT token for the user
-
         return new AuthResponse(
             jwtService.generateToken(userId, username),
             "Bearer"

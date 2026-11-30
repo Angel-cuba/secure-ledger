@@ -1,6 +1,7 @@
 package dev.angelaraoz.secureledger.transaction;
 
 import java.time.Instant;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,22 +14,31 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import dev.angelaraoz.secureledger.transaction.dto.TransactionRequest;
 import dev.angelaraoz.secureledger.transaction.dto.TransactionResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import dev.angelaraoz.secureledger.exception.BadRequestException;
 import dev.angelaraoz.secureledger.transaction.dto.PageResponse;
 
 @RestController 
 @RequestMapping ("/api/v1/transactions")
 public class TransactionController {
      private final TransactionService transactionService;   
+     
+     private static final Set<String> ALLOWED_QUERY_PARAMETERS = Set.of(
+        "page",
+        "size",
+        "sort",
+        "startDate",
+        "endDate"
+        );
      
      public TransactionController(
          TransactionService transactionService
@@ -53,18 +63,20 @@ public class TransactionController {
     @GetMapping
     public ResponseEntity<PageResponse<TransactionResponse>> getTransactions(
         @AuthenticationPrincipal Jwt jwt,
+        HttpServletRequest request,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "10") int size,
         @RequestParam(defaultValue = "createdAt,desc") String sort,
         @RequestParam(required = false) Instant startDate,
         @RequestParam(required = false) Instant endDate
     ) {
+        
+        validateQueryParameters(request);
 
         if (page < 0 || size < 1 || size > 50
             || (long) page * size > Integer.MAX_VALUE) {
 
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
+            throw new BadRequestException(
                 "Invalid pagination parameters"
             );
         }
@@ -76,8 +88,7 @@ public class TransactionController {
             || endDate == null
             || !startDate.isBefore(endDate)
         )) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
+            throw new BadRequestException(
                 "Provide a valid startDate and endDate"
             );
         }
@@ -111,7 +122,7 @@ private Sort buildSort(String sort) {
     String[] parts = sort.split(",", -1);
 
     if (parts.length != 2) {
-        throw new IllegalArgumentException(
+        throw new BadRequestException(
             "Sort must follow the format field,direction"
         );
     }
@@ -120,7 +131,7 @@ private Sort buildSort(String sort) {
     String direction = parts[1];
 
     if (!field.equals("createdAt") && !field.equals("amount")) {
-        throw new IllegalArgumentException(
+        throw new BadRequestException(
             "Unsupported sorting field"
         );
     }
@@ -128,7 +139,7 @@ private Sort buildSort(String sort) {
     if (!direction.equalsIgnoreCase("asc")
         && !direction.equalsIgnoreCase("desc")) {
 
-        throw new IllegalArgumentException(
+        throw new BadRequestException(
             "Unsupported sorting direction"
         );
     }
@@ -138,5 +149,23 @@ private Sort buildSort(String sort) {
 
     return Sort.by(sortDirection, field)
         .and(Sort.by(sortDirection, "id"));
+}
+
+private void validateQueryParameters(HttpServletRequest request) {
+
+    request.getParameterMap().forEach((name, values) -> {
+
+        if (!ALLOWED_QUERY_PARAMETERS.contains(name)) {
+            throw new BadRequestException(
+                "Unsupported query parameter"
+            );
+        }
+
+        if (values.length != 1) {
+            throw new BadRequestException(
+                "Duplicate query parameters are not allowed"
+            );
+        }
+    });
 }
 }
