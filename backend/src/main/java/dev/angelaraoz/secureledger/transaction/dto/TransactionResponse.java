@@ -5,11 +5,9 @@ import java.time.Instant;
 
 public record TransactionResponse(
         Long id,
-    BigDecimal amount,
-    String currency,
-    String description,
-    String counterpartyIban,
-    Instant createdAt
-) {
-
-}
+        BigDecimal amount,
+        String currency,
+        String description,
+        String counterpartyIban,
+        Instant createdAt
+        ) {}

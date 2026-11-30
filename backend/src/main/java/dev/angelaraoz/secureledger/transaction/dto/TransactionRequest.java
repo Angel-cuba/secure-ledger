@@ -1,13 +1,19 @@
 package dev.angelaraoz.secureledger.transaction.dto;
 
 import java.math.BigDecimal;
+import java.util.Currency;
+import java.util.Locale;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+
+import org.apache.commons.validator.routines.IBANValidator;
 
 public record TransactionRequest(
     @NotNull(message = "Amount is required")
@@ -16,7 +22,6 @@ public record TransactionRequest(
     BigDecimal amount,
     
     @NotBlank (message = "Currency is required")
-    @Pattern (regexp = "^[A-Z]{3}$", message = "Currency must be a three-letter uppercase code")
     String currency,
     
     @NotBlank (message = "Description is required")
@@ -24,8 +29,37 @@ public record TransactionRequest(
     String description,
     
     @NotBlank (message = "Counterparty IBAN is required")
-    @Pattern (regexp = "^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$", message = "Counterparty IBAN must be a valid IBAN format")
     String counterpartyIban 
 ) {
-    
+   public TransactionRequest {
+    if (currency != null) {
+        currency = currency.strip().toUpperCase(Locale.ROOT);
+    }
+    if (counterpartyIban != null) {
+        counterpartyIban = counterpartyIban.replaceAll("\\s+", "")
+            .toUpperCase(Locale.ROOT);
+    }
+}
+
+        @JsonIgnore
+        @AssertTrue(message = "Currency must be a supported ISO 4217 code")
+        public boolean isCurrencyValid() {
+            if (currency == null || currency.isBlank()) {
+                return true;
+            }
+
+            try {
+                Currency.getInstance(currency);
+                return true;
+            } catch (IllegalArgumentException exception) {
+                return false;
+            }
+        }
+
+        @JsonIgnore
+        @AssertTrue(message = "Counterparty IBAN is invalid")
+        public boolean isCounterpartyIbanValid() {
+            return counterpartyIban == null || counterpartyIban.isBlank()
+                || IBANValidator.getInstance().isValid(counterpartyIban);
+        } 
 }

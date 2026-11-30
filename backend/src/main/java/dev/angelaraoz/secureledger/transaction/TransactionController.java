@@ -1,5 +1,7 @@
 package dev.angelaraoz.secureledger.transaction;
 
+import java.time.Instant;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -11,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import dev.angelaraoz.secureledger.transaction.dto.TransactionRequest;
 import dev.angelaraoz.secureledger.transaction.dto.TransactionResponse;
@@ -46,30 +49,40 @@ public class TransactionController {
          
          return ResponseEntity.status(HttpStatus.CREATED).body(response);
      }
-     
-     @GetMapping() 
-     public ResponseEntity<Page<TransactionResponse>> getTransactions(
-         @AuthenticationPrincipal Jwt jwt
-     ){
-         Long userId = Long.valueOf(jwt.getSubject());
-         return ResponseEntity.ok(transactionService.getTransactions(userId, Pageable.unpaged()));
-     }
     
-    @GetMapping("/sorting")
+    @GetMapping
     public ResponseEntity<PageResponse<TransactionResponse>> getTransactions(
         @AuthenticationPrincipal Jwt jwt,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "10") int size,
-        @RequestParam(defaultValue = "createdAt,desc") String sort
+        @RequestParam(defaultValue = "createdAt,desc") String sort,
+        @RequestParam(required = false) Instant startDate,
+        @RequestParam(required = false) Instant endDate
     ) {
 
-        Long userId = Long.valueOf(jwt.getSubject());
+        if (page < 0 || size < 1 || size > 50
+            || (long) page * size > Integer.MAX_VALUE) {
 
-        if (page < 0 || size < 1 || size > 100) {
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
                 "Invalid pagination parameters"
             );
         }
+
+        boolean hasDateFilter = startDate != null || endDate != null;
+
+        if (hasDateFilter && (
+            startDate == null
+            || endDate == null
+            || !startDate.isBefore(endDate)
+        )) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Provide a valid startDate and endDate"
+            );
+        }
+
+        Long userId = Long.valueOf(jwt.getSubject());
 
         Pageable pageable = PageRequest.of(
             page,
@@ -77,8 +90,17 @@ public class TransactionController {
             buildSort(sort)
         );
 
-        Page<TransactionResponse> transactions =
-            transactionService.getTransactions(userId, pageable);
+        Page<TransactionResponse> transactions = hasDateFilter
+            ? transactionService.getTransactionsByDateRange(
+                userId,
+                startDate,
+                endDate,
+                pageable
+            )
+            : transactionService.getTransactions(
+                userId,
+                pageable
+            );
 
         return ResponseEntity.ok(
             PageResponse.from(transactions)
