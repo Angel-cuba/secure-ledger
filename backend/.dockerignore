@@ -1,0 +1,29 @@
+# Local build artifacts
+target/
+
+# Version control
+.git/
+.gitignore
+.gitattributes
+
+# IDE and editor configuration
+.idea/
+.vscode/
+*.iml
+
+# Environment variables and sensitive configuration
+.env
+.env.*
+
+# Operating system files
+.DS_Store
+**/.DS_Store
+
+# Logs
+*.log
+
+# Local documentation
+HELP.md
+
+# Windows Maven Wrapper
+mvnw.cmd

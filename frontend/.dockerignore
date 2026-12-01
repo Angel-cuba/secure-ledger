@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+
+.env
+.env.*
+.npmrc
+*.local
+
+.git/
+.idea/
+.vscode/
+.DS_Store
+*.log
