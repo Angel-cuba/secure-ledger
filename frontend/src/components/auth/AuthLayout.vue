@@ -15,7 +15,7 @@ const currentYear = new Date().getFullYear();
     >
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-brand-500/10 blur-3xl"
+        class="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-brand-500/10"
       />
 
       <!-- Brand -->
@@ -51,16 +51,10 @@ const currentYear = new Date().getFullYear();
 
       <!-- Branding content -->
       <div class="relative max-w-lg">
-        <span
-          class="mb-6 inline-flex rounded-full border border-brand-400/20 bg-brand-500/10 px-4 py-2 text-xs font-medium uppercase tracking-widest text-brand-400"
-        >
-          Financial transaction management
-        </span>
-
         <h1
           class="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl"
         >
-          Financial clarity.
+          Transaction management.
 
           <span class="block text-brand-400"> Secure by design. </span>
         </h1>

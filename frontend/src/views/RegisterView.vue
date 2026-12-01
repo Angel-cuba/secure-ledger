@@ -1,15 +1,75 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 
 import AuthLayout from "../components/auth/AuthLayout.vue";
 import CustomInput from "../components/ui/CustomInput.vue";
 import CustomButton from "../components/ui/CustomButton.vue";
 
+import { useAuthStore } from "../stores/authStore";
+import { getApiError } from "../utils/apiError";
+import { validateRegister } from "../utils/authValidation";
+
+import type { AuthValidationErrors } from "../utils/authValidation";
+import type { IRegisterRequest } from "../types/auth";
+
+const router = useRouter();
+const authStore = useAuthStore();
+
 const username = ref("");
 const password = ref("");
 const confirmPassword = ref("");
 const isSubmitting = ref(false);
+
+const errors = ref<AuthValidationErrors>({});
+const formError = ref("");
+
+async function handleSubmit(): Promise<void> {
+  if (isSubmitting.value) {
+    return;
+  }
+
+  formError.value = "";
+
+  const request: IRegisterRequest = {
+    username: username.value,
+    password: password.value,
+  };
+
+  errors.value = validateRegister(request, confirmPassword.value);
+
+  if (Object.keys(errors.value).length > 0) {
+    return;
+  }
+
+  isSubmitting.value = true;
+
+  try {
+    await authStore.register(request);
+
+    password.value = "";
+    confirmPassword.value = "";
+
+    await router.replace({ name: "transactions" });
+  } catch (error: unknown) {
+    const apiError = getApiError(error);
+
+    if (apiError.status === 422 && apiError.errors) {
+      errors.value = {
+        username: apiError.errors.username,
+        password: apiError.errors.password,
+      };
+    }
+
+    if (apiError.status === 409) {
+      errors.value.username = "This username is already in use.";
+    } else {
+      formError.value = apiError.detail;
+    }
+  } finally {
+    isSubmitting.value = false;
+  }
+}
 </script>
 
 <template>
@@ -17,7 +77,16 @@ const isSubmitting = ref(false);
     title="Create your account"
     subtitle="Get started with your personal financial workspace."
   >
-    <form class="space-y-5" @submit.prevent>
+    <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
+      <!-- Form-level error -->
+      <div
+        v-if="formError"
+        role="alert"
+        class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {{ formError }}
+      </div>
+
       <div>
         <CustomInput
           id="register-username"
@@ -25,6 +94,7 @@ const isSubmitting = ref(false);
           label="Username"
           placeholder="Choose a username"
           autocomplete="username"
+          :error="errors.username"
           :disabled="isSubmitting"
           :maxlength="100"
           required
@@ -44,6 +114,7 @@ const isSubmitting = ref(false);
           type="password"
           placeholder="Create a password"
           autocomplete="new-password"
+          :error="errors.password"
           :disabled="isSubmitting"
           :maxlength="32"
           required
@@ -61,6 +132,7 @@ const isSubmitting = ref(false);
         type="password"
         placeholder="Confirm your password"
         autocomplete="new-password"
+        :error="errors.confirmPassword"
         :disabled="isSubmitting"
         :maxlength="32"
         required
@@ -76,7 +148,6 @@ const isSubmitting = ref(false);
       </CustomButton>
     </form>
 
-    <!-- Login link -->
     <div class="mt-8 border-t border-slate-200 pt-6">
       <p class="text-center text-sm text-slate-600">
         Already have an account?

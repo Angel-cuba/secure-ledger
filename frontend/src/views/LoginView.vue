@@ -1,14 +1,72 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 
 import AuthLayout from "../components/auth/AuthLayout.vue";
 import CustomInput from "../components/ui/CustomInput.vue";
 import CustomButton from "../components/ui/CustomButton.vue";
 
+import { useAuthStore } from "../stores/authStore";
+import { getApiError } from "../utils/apiError";
+import { validateLogin } from "../utils/authValidation";
+
+import type { AuthValidationErrors } from "../utils/authValidation";
+import type { ILoginRequest } from "../types/auth";
+
+const router = useRouter();
+const authStore = useAuthStore();
+
 const username = ref("");
 const password = ref("");
 const isSubmitting = ref(false);
+
+const errors = ref<AuthValidationErrors>({});
+const formError = ref("");
+
+async function handleSubmit(): Promise<void> {
+  if (isSubmitting.value) {
+    return;
+  }
+
+  formError.value = "";
+
+  const request: ILoginRequest = {
+    username: username.value,
+    password: password.value,
+  };
+
+  errors.value = validateLogin(request);
+
+  if (Object.keys(errors.value).length > 0) {
+    return;
+  }
+
+  isSubmitting.value = true;
+
+  try {
+    await authStore.login(request);
+
+    password.value = "";
+
+    await router.replace({ name: "transactions" });
+  } catch (error: unknown) {
+    const apiError = getApiError(error);
+
+    if (apiError.status === 422 && apiError.errors) {
+      errors.value = {
+        username: apiError.errors.username,
+        password: apiError.errors.password,
+      };
+    }
+
+    formError.value =
+      apiError.status === 401
+        ? "Invalid username or password."
+        : apiError.detail;
+  } finally {
+    isSubmitting.value = false;
+  }
+}
 </script>
 
 <template>
@@ -16,13 +74,23 @@ const isSubmitting = ref(false);
     title="Welcome back"
     subtitle="Sign in to access your financial workspace."
   >
-    <form class="space-y-5" @submit.prevent>
+    <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
+      <!-- Form-level error -->
+      <div
+        v-if="formError"
+        role="alert"
+        class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+      >
+        {{ formError }}
+      </div>
+
       <CustomInput
         id="login-username"
         v-model="username"
         label="Username"
         placeholder="Enter your username"
         autocomplete="username"
+        :error="errors.username"
         :disabled="isSubmitting"
         :maxlength="100"
         required
@@ -35,6 +103,7 @@ const isSubmitting = ref(false);
         type="password"
         placeholder="Enter your password"
         autocomplete="current-password"
+        :error="errors.password"
         :disabled="isSubmitting"
         :maxlength="32"
         required
@@ -50,7 +119,6 @@ const isSubmitting = ref(false);
       </CustomButton>
     </form>
 
-    <!-- Registration link -->
     <div class="mt-8 border-t border-slate-200 pt-6">
       <p class="text-center text-sm text-slate-600">
         Don't have an account?
@@ -64,7 +132,6 @@ const isSubmitting = ref(false);
       </p>
     </div>
 
-    <!-- Security notice -->
     <div
       class="mt-6 flex items-center justify-center gap-2 text-xs text-slate-500"
     >
