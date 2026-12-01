@@ -12,3 +12,11 @@ export interface IAuthResponse {
   accessToken: string;
   tokenType: string;
 }
+
+export interface JwtPayload {
+  iss: string;
+  sub: string;
+  username: string;
+  iat: number;
+  exp: number;
+}
