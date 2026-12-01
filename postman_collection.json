@@ -432,11 +432,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Incorrect password returns HTTP 400', function () {",
-                  "    pm.response.to.have.status(400);",
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
                   "});",
-                  "pm.test('ProblemDetail status is 400', function () {",
-                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "pm.test('ProblemDetail status is 401', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
                   "});"
                 ]
               }
@@ -463,7 +463,7 @@
               }
             },
             "url": "{{baseUrl}}/auth/login",
-            "description": "Checks the current API response for an incorrect password."
+            "description": "Checks that the API rejects an incorrect password with HTTP 401."
           }
         },
         {

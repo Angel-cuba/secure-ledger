@@ -64,24 +64,23 @@ public class AuthService {
     
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        
-        // Validate username and password
-        if(request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new BadCredentialsException(
-                "Invalid password size"
-            );
-        } 
-        
+
+    // Validate username and password
+    // Reject passwords exceeding BCrypt's 72-byte limit.
+    if (request.password().getBytes(StandardCharsets.UTF_8).length > 72) {
+        throw new BadCredentialsException("Invalid username or password");
+    }
+
         // Check if the username exists in the database
+        // Return a generic authentication error to avoid revealing account existence.
         User user = userRepository.findByUsername(request.username())
-            .orElseThrow(() -> new BadRequestException("Invalid username or it does not exist"));
-        
-        
-        // Check if the password matches the stored password hash  
-        if(!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new BadRequestException("Invalid password");
+                    .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
+
+        // Check if the password matches the stored password hash
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new BadCredentialsException("Invalid username or password");
         }
-        
+
         return generateAuthResponse(user.getId(), user.getUsername());
     } 
     
