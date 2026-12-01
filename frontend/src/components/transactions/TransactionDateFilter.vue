@@ -92,19 +92,19 @@ function clearValidationError(): void {
 
 <template>
   <form
-    class="flex w-full flex-col gap-3"
+    class="flex w-full min-w-0 flex-col gap-2.5"
     novalidate
     @submit.prevent="applyFilter"
   >
     <!-- Date range controls -->
     <div
-      class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:flex-wrap xl:items-end"
+      class="grid min-w-0 grid-cols-1 gap-2.5 min-[375px]:grid-cols-2 xl:flex xl:flex-wrap xl:items-end"
     >
       <!-- Start date -->
       <div class="min-w-0">
         <label
           for="transaction-start-date"
-          class="mb-2 block text-sm font-medium text-slate-700"
+          class="mb-1.5 block text-sm font-medium text-slate-700"
         >
           Start date
         </label>
@@ -116,7 +116,7 @@ function clearValidationError(): void {
           :disabled="disabled"
           :aria-invalid="Boolean(validationError)"
           :aria-describedby="validationError ? 'date-range-error' : undefined"
-          class="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50"
+          class="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-base text-slate-700 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 md:text-sm"
           @input="clearValidationError"
         />
       </div>
@@ -125,7 +125,7 @@ function clearValidationError(): void {
       <div class="min-w-0">
         <label
           for="transaction-end-date"
-          class="mb-2 block text-sm font-medium text-slate-700"
+          class="mb-1.5 block text-sm font-medium text-slate-700"
         >
           End date
         </label>
@@ -137,14 +137,15 @@ function clearValidationError(): void {
           :disabled="disabled"
           :aria-invalid="Boolean(validationError)"
           :aria-describedby="validationError ? 'date-range-error' : undefined"
-          class="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50"
+          class="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-base text-slate-700 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 md:text-sm"
           @input="clearValidationError"
         />
       </div>
 
       <!-- Filter actions -->
+      <!-- Keep both actions on the same row to reduce vertical space on mobile. -->
       <div
-        class="flex flex-col gap-2 sm:col-span-2 sm:flex-row xl:items-center"
+        class="grid grid-cols-2 gap-2 min-[375px]:col-span-2 sm:flex xl:items-center"
       >
         <CustomButton type="submit" variant="secondary" :disabled="disabled">
           Apply filter
@@ -162,9 +163,7 @@ function clearValidationError(): void {
     </div>
 
     <!-- Date boundaries follow the same timezone as the history table. -->
-    <p class="text-xs text-slate-500">
-      Dates are interpreted in UTC. Both selected dates are included.
-    </p>
+    <p class="text-xs text-slate-500">Both dates are inclusive (UTC).</p>
 
     <!-- Date range validation feedback -->
     <FeedbackMessage

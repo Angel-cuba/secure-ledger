@@ -57,6 +57,18 @@ const hasActiveDateFilter = computed(
     Boolean(queryParams.value.startDate) && Boolean(queryParams.value.endDate),
 );
 
+const isMobileFilterOpen = ref(false);
+const mobileFilterButton = ref<HTMLButtonElement | null>(null);
+
+function closeMobileFilters(): void {
+  isMobileFilterOpen.value = false;
+
+  const button = mobileFilterButton.value;
+  if (button?.getClientRects().length) {
+    button.focus();
+  }
+}
+
 // Remount the filter component when its local draft state needs to be reset.
 const dateFilterVersion = ref(0);
 
@@ -121,6 +133,8 @@ function handleSortChange(sort: TransactionSortValue): void {
 
 function handleDateFilter(range: IDateRange): void {
   if (isFetching.value) return;
+
+  closeMobileFilters();
 
   // Avoid repeating the same query when the selected range has not changed.
   if (
@@ -199,8 +213,12 @@ function handleFormBusy(value: boolean): void {
     subtitle="Record and review your financial transactions."
   >
     <!-- Dashboard actions -->
-    <div class="mb-6 flex justify-end">
-      <CustomButton type="button" @click="openCreateModal">
+    <div class="mb-4 flex justify-end sm:mb-6">
+      <CustomButton
+        type="button"
+        class="w-full md:w-auto"
+        @click="openCreateModal"
+      >
         <span class="flex items-center justify-center gap-2">
           <svg
             class="h-5 w-5"
@@ -224,7 +242,7 @@ function handleFormBusy(value: boolean): void {
       type="success"
       title="Transaction created"
       :message="successMessage"
-      class="mb-6"
+      class="mb-4 sm:mb-6"
       dismissible
       @dismiss="successMessage = ''"
     />
@@ -236,9 +254,9 @@ function handleFormBusy(value: boolean): void {
     >
       <!-- Section header -->
       <div
-        class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-6"
+        class="flex flex-wrap items-center justify-between gap-2 border-slate-200 px-3 py-3 md:gap-4 md:border-b md:px-6 md:py-5"
       >
-        <div>
+        <div class="min-w-0">
           <h2
             id="transaction-history-title"
             class="text-base font-semibold text-slate-900"
@@ -246,55 +264,88 @@ function handleFormBusy(value: boolean): void {
             Transaction history
           </h2>
 
-          <p class="mt-1 text-sm text-slate-500">
+          <p class="mt-1 hidden text-sm text-slate-500 md:block">
             Review your recorded transactions.
           </p>
         </div>
 
+        <!-- Display the total as a compact badge. -->
         <span
           v-if="data && !isError"
-          class="text-sm tabular-nums text-slate-500"
+          class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium tabular-nums text-slate-600 sm:text-sm"
         >
           {{ totalTransactions }}
           {{ totalTransactions === 1 ? "transaction" : "transactions" }}
         </span>
       </div>
 
-      <!-- Server-side sorting and date range filtering controls -->
       <div
-        class="flex flex-col gap-5 border-b border-slate-200 bg-slate-50/50 px-5 py-4 sm:px-6"
+        class="mx-3 mb-3 rounded-lg border border-slate-200 bg-slate-50/50 md:mx-0 md:mb-0 md:rounded-none md:border-x-0 md:border-t-0"
       >
-        <!-- Date range filtering -->
-        <TransactionDateFilter
-          :key="dateFilterVersion"
-          :disabled="isFetching"
-          @apply="handleDateFilter"
-          @clear="handleClearDateFilter"
-        />
-
-        <!-- Server-side sorting controls -->
-        <div
-          class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+        <button
+          ref="mobileFilterButton"
+          type="button"
+          class="flex min-h-11 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 md:hidden"
+          :aria-expanded="isMobileFilterOpen"
+          aria-controls="transaction-filter-controls"
+          @click="isMobileFilterOpen = !isMobileFilterOpen"
         >
-          <TransactionSort
-            :model-value="currentSort"
-            :disabled="isFetching"
-            @update:model-value="handleSortChange"
-          />
-
-          <!-- Indicate that the displayed results are filtered. -->
-          <span
-            v-if="hasActiveDateFilter"
-            role="status"
-            class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700"
+          <svg
+            class="size-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            aria-hidden="true"
           >
-            <span
-              class="h-2 w-2 rounded-full bg-brand-500"
-              aria-hidden="true"
-            />
-
+            <path stroke-linecap="round" d="M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m4 4v6" />
+          </svg>
+          <span class="flex-1">Filters and sort</span>
+          <span v-if="hasActiveDateFilter" class="text-right text-xs text-brand-800">
             Date filter active
           </span>
+          <svg
+            class="size-4 shrink-0"
+            :class="{ 'rotate-180': isMobileFilterOpen }"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            aria-hidden="true"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+
+        <div
+          id="transaction-filter-controls"
+          class="min-w-0 flex-col gap-3 px-2.5 pb-3 md:flex md:gap-5 md:px-6 md:py-4"
+          :class="isMobileFilterOpen ? 'flex' : 'hidden'"
+        >
+          <TransactionDateFilter
+            :key="dateFilterVersion"
+            :disabled="isFetching"
+            @apply="handleDateFilter"
+            @clear="handleClearDateFilter"
+          />
+
+          <div
+            class="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3"
+          >
+            <TransactionSort
+              :model-value="currentSort"
+              :disabled="isFetching"
+              @update:model-value="handleSortChange"
+            />
+
+            <span
+              v-if="hasActiveDateFilter"
+              role="status"
+              class="hidden w-fit rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-800 md:inline-flex"
+            >
+              Date filter active
+            </span>
+          </div>
         </div>
       </div>
 
@@ -372,7 +423,7 @@ function handleFormBusy(value: boolean): void {
         <p
           v-if="isFetching"
           role="status"
-          class="px-5 pb-3 text-xs text-slate-500 sm:px-6"
+          class="px-3 pb-3 text-xs text-slate-500 sm:px-6"
         >
           Updating...
         </p>

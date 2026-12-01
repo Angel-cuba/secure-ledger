@@ -11,6 +11,16 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
+const dateOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+const timeOnlyFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
 const amountFormatter = new Intl.NumberFormat("en-GB", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
@@ -88,45 +98,64 @@ function formatAmount(value: number): string {
   </div>
 
   <!-- Mobile -->
-  <ul class="divide-y divide-slate-200 md:hidden">
-    <li
-      v-for="transaction in transactions"
-      :key="transaction.id"
-      class="space-y-4 px-5 py-5"
-    >
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <p class="text-xs text-slate-500">
-          {{ formatDate(transaction.createdAt) }} UTC
-        </p>
-
-        <p
-          class="break-all text-base font-semibold tabular-nums text-slate-900"
+  <ul class="divide-y divide-slate-200 border-t border-slate-200 md:hidden">
+    <li v-for="transaction in transactions" :key="transaction.id">
+      <details class="group">
+        <summary
+          class="flex min-h-16 cursor-pointer list-none flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600 [&::-webkit-details-marker]:hidden"
         >
-          {{ formatAmount(transaction.amount) }}
-
-          <span class="text-xs font-medium text-slate-600">
-            {{ transaction.currency }}
+          <span class="grid min-w-0 flex-[1_1_7rem] gap-0.5">
+            <span
+              class="line-clamp-2 wrap-anywhere text-sm font-semibold text-slate-900 group-open:line-clamp-none"
+            >
+              {{ transaction.description }}
+            </span>
+            <time
+              :datetime="transaction.createdAt"
+              class="text-xs text-slate-600"
+            >
+              {{ dateOnlyFormatter.format(new Date(transaction.createdAt)) }}
+            </time>
           </span>
-        </p>
-      </div>
+          <span class="ml-auto flex max-w-full items-center gap-2.5">
+            <span
+              class="wrap-anywhere text-right text-sm font-semibold tabular-nums text-slate-900"
+            >
+              {{ formatAmount(transaction.amount) }}
+              <span class="text-xs font-medium text-slate-600">
+                {{ transaction.currency }}
+              </span>
+            </span>
+            <svg
+              class="size-4 shrink-0 text-slate-500 group-open:rotate-90"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              aria-hidden="true"
+            >
+              <path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" />
+            </svg>
+          </span>
+        </summary>
 
-      <dl class="space-y-3">
-        <div>
-          <dt class="text-xs font-medium text-slate-500">Description</dt>
-
-          <dd class="mt-1 wrap-break-word text-sm text-slate-800">
-            {{ transaction.description }}
-          </dd>
-        </div>
-
-        <div>
-          <dt class="text-xs font-medium text-slate-500">Counterparty IBAN</dt>
-
-          <dd class="mt-1 break-all font-mono text-xs text-slate-700">
-            {{ transaction.counterpartyIban }}
-          </dd>
-        </div>
-      </dl>
+        <dl class="grid gap-2 px-3 pb-3 text-xs">
+          <div>
+            <dt class="text-slate-600">Time (UTC)</dt>
+            <dd class="mt-0.5 text-slate-800">
+              <time :datetime="transaction.createdAt">
+                {{ timeOnlyFormatter.format(new Date(transaction.createdAt)) }}
+              </time>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-slate-600">Counterparty IBAN</dt>
+            <dd class="mt-0.5 wrap-anywhere font-mono text-slate-800">
+              {{ transaction.counterpartyIban }}
+            </dd>
+          </div>
+        </dl>
+      </details>
     </li>
   </ul>
 </template>

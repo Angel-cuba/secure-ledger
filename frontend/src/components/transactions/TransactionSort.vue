@@ -67,7 +67,7 @@ function handleSortChange(event: Event): void {
       id="transaction-sort"
       :value="modelValue"
       :disabled="disabled"
-      class="min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+      class="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-700 transition-colors focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto md:min-h-10 md:text-sm"
       @change="handleSortChange"
     >
       <option
