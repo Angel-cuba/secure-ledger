@@ -1,4 +1,4 @@
-export interface PageResponse<T> {
+export interface IPageResponse<T> {
   content: T[];
   page: number;
   size: number;
@@ -8,7 +8,7 @@ export interface PageResponse<T> {
   last: boolean;
 }
 
-export interface ErrorDetail {
+export interface IErrorDetail {
   type?: string;
   title: string;
   status: number;

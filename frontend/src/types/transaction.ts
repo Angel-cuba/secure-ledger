@@ -1,11 +1,11 @@
-export interface TransactionRequest {
+export interface ITransactionRequest {
   amount: number;
   currency: string;
   description: string;
   counterpartyIban: string;
 }
 
-export interface TransactionResponse {
+export interface ITransactionResponse {
   id: number;
   amount: number;
   currency: string;
@@ -20,7 +20,7 @@ export type SortDirection = "asc" | "desc";
 
 export type TransactionSort = `${TransactionSortField},${SortDirection}`;
 
-export interface TransactionQueryParams {
+export interface ITransactionQueryParams {
   page?: number;
   size?: number;
   sort?: TransactionSort;

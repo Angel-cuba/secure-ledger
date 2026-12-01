@@ -1,18 +1,18 @@
 import api from "./api";
 
-import type { PageResponse } from "../types/api";
+import type { IPageResponse } from "../types/api";
 
 import type {
-  TransactionRequest,
-  TransactionResponse,
-  TransactionQueryParams,
+  ITransactionRequest,
+  ITransactionResponse,
+  ITransactionQueryParams,
 } from "../types/transaction";
 
 export const transactionService = {
   async createTransaction(
-    request: TransactionRequest,
-  ): Promise<TransactionResponse> {
-    const response = await api.post<TransactionResponse>(
+    request: ITransactionRequest,
+  ): Promise<ITransactionResponse> {
+    const response = await api.post<ITransactionResponse>(
       "/transactions",
       request,
     );
@@ -21,9 +21,9 @@ export const transactionService = {
   },
 
   async getTransactions(
-    params: TransactionQueryParams = {},
-  ): Promise<PageResponse<TransactionResponse>> {
-    const response = await api.get<PageResponse<TransactionResponse>>(
+    params: ITransactionQueryParams = {},
+  ): Promise<IPageResponse<ITransactionResponse>> {
+    const response = await api.get<IPageResponse<ITransactionResponse>>(
       "/transactions",
       { params },
     );

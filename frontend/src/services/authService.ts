@@ -1,20 +1,20 @@
 import api from "./api";
 
 import type {
-  LoginRequest,
-  RegisterRequest,
-  AuthResponse,
+  ILoginRequest,
+  IRegisterRequest,
+  IAuthResponse,
 } from "../types/auth";
 
 export const authService = {
-  async login(request: LoginRequest): Promise<AuthResponse> {
-    const response = await api.post<AuthResponse>("/auth/login", request);
+  async login(request: ILoginRequest): Promise<IAuthResponse> {
+    const response = await api.post<IAuthResponse>("/auth/login", request);
 
     return response.data;
   },
 
-  async register(request: RegisterRequest): Promise<AuthResponse> {
-    const response = await api.post<AuthResponse>("/auth/register", request);
+  async register(request: IRegisterRequest): Promise<IAuthResponse> {
+    const response = await api.post<IAuthResponse>("/auth/register", request);
 
     return response.data;
   },

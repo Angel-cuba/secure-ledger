@@ -1,14 +1,14 @@
-export interface LoginRequest {
+export interface ILoginRequest {
   username: string;
   password: string;
 }
 
-export interface RegisterRequest {
+export interface IRegisterRequest {
   username: string;
   password: string;
 }
 
-export interface AuthResponse {
+export interface IAuthResponse {
   accessToken: string;
   tokenType: string;
 }

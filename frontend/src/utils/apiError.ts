@@ -1,9 +1,9 @@
 import axios from "axios";
 
-import type { ErrorDetail } from "../types/api";
+import type { IErrorDetail } from "../types/api";
 
-export function getApiError(error: unknown): ErrorDetail {
-  if (axios.isAxiosError<ErrorDetail>(error)) {
+export function getApiError(error: unknown): IErrorDetail {
+  if (axios.isAxiosError<IErrorDetail>(error)) {
     const response = error.response;
 
     if (response) {
