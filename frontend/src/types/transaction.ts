@@ -1,5 +1,5 @@
 export interface ITransactionRequest {
-  amount: number;
+  amount: string;
   currency: string;
   description: string;
   counterpartyIban: string;
