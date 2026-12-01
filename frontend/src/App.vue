@@ -1,17 +1,23 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { watch } from "vue";
+import { RouterView, useRoute, useRouter } from "vue-router";
+
+import { useAuthStore } from "./stores/authStore";
+
+const authStore = useAuthStore();
+const router = useRouter();
+const route = useRoute();
+
+watch(
+  () => authStore.isAuthenticated,
+  (isAuthenticated) => {
+    if (!isAuthenticated && route.meta.requiresAuth) {
+      void router.replace({ name: "login" });
+    }
+  },
+);
+</script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-slate-950">
-    <div class="text-center">
-      <h1 class="text-4xl font-bold text-white">Secure Ledger</h1>
-
-      <p class="mt-3 text-slate-400">Secure Financial Transaction Management</p>
-
-      <span
-        class="mt-6 inline-block rounded-full bg-emerald-500/10 px-4 py-2 text-sm text-emerald-400"
-      >
-        Frontend initialized
-      </span>
-    </div>
-  </main>
+  <RouterView />
 </template>

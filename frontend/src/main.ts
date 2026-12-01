@@ -2,6 +2,7 @@ import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { VueQueryPlugin } from "@tanstack/vue-query";
 
+import router from "./router/index.ts";
 import { queryClient } from "./services/queryClient";
 import { setupInterceptors } from "./services/setupInterceptors.ts";
 
@@ -17,5 +18,7 @@ app.use(VueQueryPlugin, {
 });
 
 setupInterceptors();
+
+app.use(router);
 
 app.mount("#app");
