@@ -22,10 +22,11 @@ export const transactionService = {
 
   async getTransactions(
     params: ITransactionQueryParams = {},
+    signal?: AbortSignal,
   ): Promise<IPageResponse<ITransactionResponse>> {
     const response = await api.get<IPageResponse<ITransactionResponse>>(
       "/transactions",
-      { params },
+      { params, signal },
     );
 
     return response.data;
