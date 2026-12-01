@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, onBeforeUnmount } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
 import AuthLayout from "../components/auth/AuthLayout.vue";
@@ -24,6 +24,14 @@ const isSubmitting = ref(false);
 const errors = ref<AuthValidationErrors>({});
 const formError = ref("");
 
+let authenticationPending = false;
+
+onBeforeUnmount(() => {
+  if (authenticationPending) {
+    authStore.cancelPendingAuthentication();
+  }
+});
+
 async function handleSubmit(): Promise<void> {
   if (isSubmitting.value) {
     return;
@@ -43,9 +51,16 @@ async function handleSubmit(): Promise<void> {
   }
 
   isSubmitting.value = true;
+  authenticationPending = true;
 
   try {
-    await authStore.register(request);
+    const authenticated = await authStore.register(request);
+
+    authenticationPending = false;
+
+    if (!authenticated) {
+      return;
+    }
 
     password.value = "";
     confirmPassword.value = "";
@@ -67,11 +82,11 @@ async function handleSubmit(): Promise<void> {
       formError.value = apiError.detail;
     }
   } finally {
+    authenticationPending = false;
     isSubmitting.value = false;
   }
 }
 </script>
-
 <template>
   <AuthLayout
     title="Create your account"

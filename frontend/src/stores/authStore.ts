@@ -3,9 +3,13 @@ import { defineStore } from "pinia";
 
 import { authService } from "../services/authService";
 import { queryClient } from "../services/queryClient";
-import { decodeJwt, isTokenExpired } from "../utils/jwt";
+import { decodeJwt } from "../utils/jwt";
 
-import type { ILoginRequest, IRegisterRequest } from "../types/auth";
+import type {
+  IAuthResponse,
+  ILoginRequest,
+  IRegisterRequest,
+} from "../types/auth";
 
 export const useAuthStore = defineStore("auth", () => {
   const accessToken = ref<string | null>(null);
@@ -15,46 +19,87 @@ export const useAuthStore = defineStore("auth", () => {
 
   let expirationTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Tracks whether a token is in memory. Use hasValidSession() to check its expiry.
+  // Only the latest login or registration attempt can update the session.
+  let authAttempt = 0;
+
+  // Tracks the presence of a session. Use hasValidSession() to check expiry.
   const isAuthenticated = computed(() => accessToken.value !== null);
 
-  /** Signs in through the API and starts a session with the returned token. */
-  async function login(request: ILoginRequest): Promise<void> {
-    const response = await authService.login(request);
+  /** Returns false if the attempt was canceled or superseded while in flight. */
+  async function authenticate(
+    request: () => Promise<IAuthResponse>,
+  ): Promise<boolean> {
+    const attempt = ++authAttempt;
 
-    await initializeSession(response.accessToken);
-  }
+    try {
+      const response = await request();
 
-  /** Creates an account through the API and signs in with the returned token. */
-  async function register(request: IRegisterRequest): Promise<void> {
-    const response = await authService.register(request);
+      if (attempt !== authAttempt) {
+        return false;
+      }
 
-    await initializeSession(response.accessToken);
-  }
+      const token = response.accessToken;
+      const claims = decodeJwt(token);
 
-  /**
-   * Checks the token's claims and expiry before replacing the previous session.
-   * Stores the user details from the token and schedules automatic logout.
-   */
-  async function initializeSession(token: string): Promise<void> {
-    const payload = decodeJwt(token);
+      if (!claims || claims.exp * 1000 <= Date.now()) {
+        throw new Error("Invalid or expired access token");
+      }
 
-    if (!payload || isTokenExpired(token)) {
-      throw new Error("Invalid or expired access token");
+      clearSession();
+
+      accessToken.value = token;
+      userId.value = claims.sub;
+      username.value = claims.username;
+      expiresAt.value = claims.exp * 1000;
+
+      scheduleExpiration();
+
+      return true;
+    } catch (error: unknown) {
+      if (attempt !== authAttempt) {
+        return false;
+      }
+
+      throw error;
     }
-
-    await clearSession();
-
-    accessToken.value = token;
-    userId.value = payload.sub;
-    username.value = payload.username;
-    // The JWT expiry is in seconds, while browser timers use milliseconds.
-    expiresAt.value = payload.exp * 1000;
-
-    scheduleExpiration();
   }
 
-  /** Schedules logout at the token's expiry, or logs out immediately if it has passed. */
+  function login(request: ILoginRequest): Promise<boolean> {
+    return authenticate(() => authService.login(request));
+  }
+
+  function register(request: IRegisterRequest): Promise<boolean> {
+    return authenticate(() => authService.register(request));
+  }
+
+  // Let the request finish and discard its result when it settles.
+  function cancelPendingAuthentication(): void {
+    ++authAttempt;
+  }
+
+  function hasValidSession(): boolean {
+    return (
+      accessToken.value !== null &&
+      expiresAt.value !== null &&
+      Date.now() < expiresAt.value
+    );
+  }
+
+  // A stale token may belong to a previous session. Clear only a matching session.
+  function invalidateSession(token: string): void {
+    if (accessToken.value === token) {
+      clearSession();
+    }
+  }
+
+  function clearExpiredSession(): void {
+    const token = accessToken.value;
+
+    if (token !== null && !hasValidSession()) {
+      invalidateSession(token);
+    }
+  }
+
   function scheduleExpiration(): void {
     clearExpirationTimer();
 
@@ -65,16 +110,22 @@ export const useAuthStore = defineStore("auth", () => {
     const remainingTime = expiresAt.value - Date.now();
 
     if (remainingTime <= 0) {
-      void logout();
+      clearExpiredSession();
       return;
     }
 
     expirationTimer = setTimeout(() => {
-      void logout();
+      expirationTimer = null;
+
+      // Recheck the deadline in case the timer fires before the token expires.
+      if (hasValidSession()) {
+        scheduleExpiration();
+      } else {
+        clearExpiredSession();
+      }
     }, remainingTime);
   }
 
-  /** Cancels the pending automatic logout when a session ends or is replaced. */
   function clearExpirationTimer(): void {
     if (expirationTimer !== null) {
       clearTimeout(expirationTimer);
@@ -82,16 +133,7 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
-  /** Checks the current token's expiry on demand, even if the timer has yet to run. */
-  function hasValidSession(): boolean {
-    return accessToken.value !== null && !isTokenExpired(accessToken.value);
-  }
-
-  /**
-   * Resets local session state, cancels in-flight queries, and clears the cache
-   * so the next session starts without data from the previous user.
-   */
-  async function clearSession(): Promise<void> {
+  function clearSession(): void {
     clearExpirationTimer();
 
     accessToken.value = null;
@@ -99,13 +141,13 @@ export const useAuthStore = defineStore("auth", () => {
     username.value = null;
     expiresAt.value = null;
 
-    await queryClient.cancelQueries();
+    // Drop cached data from the previous session before another account can use the app.
     queryClient.clear();
   }
 
-  /** Ends the local session and waits for query cleanup to finish. */
   async function logout(): Promise<void> {
-    await clearSession();
+    cancelPendingAuthentication();
+    clearSession();
   }
 
   return {
@@ -118,5 +160,8 @@ export const useAuthStore = defineStore("auth", () => {
     login,
     register,
     logout,
+    cancelPendingAuthentication,
+    clearExpiredSession,
+    invalidateSession,
   };
 });

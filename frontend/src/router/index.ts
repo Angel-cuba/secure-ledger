@@ -41,14 +41,12 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach(async (to) => {
+router.beforeEach((to) => {
   const authStore = useAuthStore();
 
-  const hasValidSession = authStore.hasValidSession();
+  authStore.clearExpiredSession();
 
-  if (!hasValidSession && authStore.isAuthenticated) {
-    await authStore.logout();
-  }
+  const hasValidSession = authStore.hasValidSession();
 
   if (to.meta.requiresAuth && !hasValidSession) {
     return { name: "login" };
