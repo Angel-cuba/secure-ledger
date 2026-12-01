@@ -1,0 +1,645 @@
+{
+  "info": {
+    "name": "Secure Ledger API",
+    "description": "REST API collection for authentication, financial transactions, pagination, sorting, date filtering and error handling.\n\nStart the local API and run the requests in order. Register generates a test username and uses the local password variable if provided. It generates a password if that variable is empty. Register and Login store the JWT for later requests.\nTo use an existing account, set local username and password collection variables and start with Login. Run the full collection against a disposable database because it creates an account and records a transaction.",
+    "version": "1.0.0",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080/api/v1"
+    },
+    {
+      "key": "username",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    },
+    {
+      "key": "startDate",
+      "value": ""
+    },
+    {
+      "key": "endDate",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "description": "Register a test account and obtain a JWT access token.",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Use a fresh test account for each collection run.",
+                  "const identifier = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "const username = 'ledger_test_' + identifier;",
+                  "const password = pm.variables.get('password') || pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "pm.collectionVariables.set('username', username);",
+                  "pm.collectionVariables.set('password', password);",
+                  "pm.collectionVariables.unset('accessToken');",
+                  "pm.collectionVariables.unset('transactionId');",
+                  "pm.variables.set('credentialsBody', JSON.stringify({",
+                  "    username: pm.collectionVariables.get('username'),",
+                  "    password: pm.collectionVariables.get('password')",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.test('JWT access token is returned', function () {",
+                  "        pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "        pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    });",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{credentialsBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Creates a unique test account and captures the returned JWT."
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset('accessToken');",
+                  "pm.variables.set('credentialsBody', JSON.stringify({",
+                  "    username: pm.collectionVariables.get('username'),",
+                  "    password: pm.collectionVariables.get('password')",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.test('JWT access token is returned', function () {",
+                  "        pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "        pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    });",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{credentialsBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Authenticates the registered test user and updates the collection access token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transactions",
+      "description": "Authenticated financial transaction operations.",
+      "item": [
+        {
+          "name": "Create Transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.test('Transaction contains the expected values', function () {",
+                  "        pm.expect(data.id).to.be.a('number');",
+                  "        pm.expect(data.amount).to.eql(150.50);",
+                  "        pm.expect(data.currency).to.eql('EUR');",
+                  "        pm.expect(data.description).to.eql('Invoice payment');",
+                  "        pm.expect(data.counterpartyIban).to.eql('DE89370400440532013000');",
+                  "        pm.expect(data.createdAt).to.be.a('string');",
+                  "    });",
+                  "    pm.collectionVariables.set('transactionId', String(data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 150.50,\n  \"currency\": \"EUR\",\n  \"description\": \"Invoice payment\",\n  \"counterpartyIban\": \"DE89370400440532013000\"\n}"
+            },
+            "url": "{{baseUrl}}/transactions",
+            "description": "Creates a transaction belonging to the authenticated user."
+          }
+        },
+        {
+          "name": "Get Transactions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.test('Paginated response structure is valid', function () {",
+                  "        pm.expect(data.content).to.be.an('array');",
+                  "        pm.expect(data.page).to.eql(0);",
+                  "        pm.expect(data.size).to.eql(10);",
+                  "        pm.expect(data.totalElements).to.be.a('number');",
+                  "        pm.expect(data.totalPages).to.be.a('number');",
+                  "        pm.expect(data.first).to.be.a('boolean');",
+                  "        pm.expect(data.last).to.be.a('boolean');",
+                  "    });",
+                  "    pm.test('Previously created transaction is returned', function () {",
+                  "        const id = pm.collectionVariables.get('transactionId');",
+                  "        pm.expect(data.content.some(item => String(item.id) === id)).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions",
+            "description": "Retrieves the authenticated user's transaction history using default pagination."
+          }
+        },
+        {
+          "name": "Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.test('Requested pagination is respected', function () {",
+                  "        pm.expect(data.page).to.eql(0);",
+                  "        pm.expect(data.size).to.eql(5);",
+                  "        pm.expect(data.content.length).to.be.at.most(5);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions?page=0&size=5",
+            "description": "Retrieves the first page with a maximum of five records."
+          }
+        },
+        {
+          "name": "Sort by Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const items = pm.response.json().content;",
+                  "    pm.test('Transactions are sorted by date descending', function () {",
+                  "        for (let i = 1; i < items.length; i++) {",
+                  "            pm.expect(Date.parse(items[i - 1].createdAt)).to.be.at.least(Date.parse(items[i].createdAt));",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions?sort=createdAt,desc",
+            "description": "Retrieves transactions ordered by creation date, newest first."
+          }
+        },
+        {
+          "name": "Sort by Amount",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const items = pm.response.json().content;",
+                  "    pm.test('Transactions are sorted by amount ascending', function () {",
+                  "        for (let i = 1; i < items.length; i++) {",
+                  "            pm.expect(items[i - 1].amount).to.be.at.most(items[i].amount);",
+                  "        }",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions?sort=amount,asc",
+            "description": "Retrieves transactions ordered by nominal amount, lowest first."
+          }
+        },
+        {
+          "name": "Filter by Date Range",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Generate a UTC range covering yesterday through tomorrow.",
+                  "const now = new Date();",
+                  "const start = new Date(now);",
+                  "start.setUTCHours(0, 0, 0, 0);",
+                  "start.setUTCDate(start.getUTCDate() - 1);",
+                  "const end = new Date(now);",
+                  "end.setUTCHours(0, 0, 0, 0);",
+                  "end.setUTCDate(end.getUTCDate() + 2);",
+                  "pm.collectionVariables.set('startDate', start.toISOString());",
+                  "pm.collectionVariables.set('endDate', end.toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "    const items = pm.response.json().content;",
+                  "    const start = Date.parse(pm.collectionVariables.get('startDate'));",
+                  "    const end = Date.parse(pm.collectionVariables.get('endDate'));",
+                  "    pm.test('Transactions respect the UTC date range', function () {",
+                  "        items.forEach(item => {",
+                  "            const date = Date.parse(item.createdAt);",
+                  "            pm.expect(date).to.be.at.least(start);",
+                  "            pm.expect(date).to.be.below(end);",
+                  "        });",
+                  "    });",
+                  "    pm.test('Created transaction is within the date range', function () {",
+                  "        const id = pm.collectionVariables.get('transactionId');",
+                  "        pm.expect(items.some(item => String(item.id) === id)).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions?startDate={{startDate}}&endDate={{endDate}}",
+            "description": "Filters transactions using an inclusive UTC start and exclusive UTC end."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Scenarios",
+      "description": "Verifies authentication, conflict handling, validation and invalid query parameters.",
+      "item": [
+        {
+          "name": "Invalid Credentials",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const wrongPassword = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '');",
+                  "pm.variables.set('credentialsBody', JSON.stringify({",
+                  "    username: pm.collectionVariables.get('username'),",
+                  "    password: wrongPassword",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Incorrect password returns HTTP 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ProblemDetail status is 400', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{credentialsBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Checks the current API response for an incorrect password."
+          }
+        },
+        {
+          "name": "Duplicate Username",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('credentialsBody', JSON.stringify({",
+                  "    username: pm.collectionVariables.get('username'),",
+                  "    password: pm.collectionVariables.get('password')",
+                  "}));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('ProblemDetail status is 409', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{{credentialsBody}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Unauthorized Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('ProblemDetail status is 401', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions"
+          }
+        },
+        {
+          "name": "Invalid Transaction Amount",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422 Unprocessable Content', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Amount validation error is returned', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql(422);",
+                  "    pm.expect(data.errors).to.have.property('amount');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": -100,\n  \"currency\": \"EUR\",\n  \"description\": \"Invalid amount test\",\n  \"counterpartyIban\": \"DE89370400440532013000\"\n}"
+            },
+            "url": "{{baseUrl}}/transactions"
+          }
+        },
+        {
+          "name": "Invalid IBAN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422 Unprocessable Content', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('IBAN validation error is returned', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.status).to.eql(422);",
+                  "    pm.expect(data.errors).to.have.property('counterpartyIban');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"currency\": \"EUR\",\n  \"description\": \"Invalid IBAN test\",\n  \"counterpartyIban\": \"DE00370400440532013000\"\n}"
+            },
+            "url": "{{baseUrl}}/transactions"
+          }
+        },
+        {
+          "name": "Invalid Date Range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('ProblemDetail status is 400', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/transactions?startDate=2026-12-02T00:00:00Z&endDate=2026-12-01T00:00:00Z",
+            "description": "Rejects a date range where the start is later than the end."
+          }
+        }
+      ]
+    }
+  ]
+}
