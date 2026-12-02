@@ -10,6 +10,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
@@ -27,7 +28,7 @@ public record TransactionRequest(
         example = "150.5000",
         minimum = "0",
         exclusiveMinimum = true,
-        maximum = "999999999999999.9999",
+        maximum = "1000000000000000",
         exclusiveMaximum = true,
         multipleOf = 0.0001
     )
@@ -57,6 +58,7 @@ public record TransactionRequest(
         maxLength = 500
     )
     @NotBlank(message = "Description is required")
+    @Pattern(regexp = "[^\\x00]*", message = "Description must not contain a null character")
     @Size(
         max = 500,
         message = "Description must not exceed 500 characters"

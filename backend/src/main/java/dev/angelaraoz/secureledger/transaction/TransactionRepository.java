@@ -11,7 +11,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     
     Page<Transaction> findByUserId(Long userId, Pageable pageable);
     
-    @Query ("SELECT t FROM Transaction t WHERE t.user.id = :userId AND t.createdAt >= :startDate AND t.createdAt <= :endDate")
+    @Query("""
+        SELECT t FROM Transaction t
+        WHERE t.user.id = :userId AND t.createdAt >= :startDate AND t.createdAt < :endDate
+        """)
     Page<Transaction> findByUserIdAndDateRange(
         @Param ("userId") Long userId,
         @Param ("startDate") Instant startDate,

@@ -2,6 +2,8 @@ package dev.angelaraoz.secureledger.auth;
 
 import java.nio.charset.StandardCharsets;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -56,7 +58,16 @@ public class AuthService {
             passwordHash
         );
         
-        User savedUser = userRepository.save(user);
+        User savedUser;
+        try {
+            savedUser = userRepository.save(user);
+        } catch (DataIntegrityViolationException exception) {
+            if (exception.getCause() instanceof ConstraintViolationException violation
+                && "uq_users_username".equals(violation.getConstraintName())) {
+                throw new DuplicateUsernameException();
+            }
+            throw exception;
+        }
         
         return generateAuthResponse(savedUser.getId(), savedUser.getUsername());
         

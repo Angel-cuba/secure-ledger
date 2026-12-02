@@ -1,6 +1,7 @@
 package dev.angelaraoz.secureledger.transaction;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,7 +41,7 @@ public class TransactionService {
         Transaction transaction = transactionMapper.toEntity(
             request,
             user,
-            Instant.now()
+            Instant.now().truncatedTo(ChronoUnit.MICROS)
         );
 
         Transaction savedTransaction =

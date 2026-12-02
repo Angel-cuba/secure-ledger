@@ -122,6 +122,9 @@ public class SecurityConfig {
     ) {
 
         byte[] keyBytes = Base64.getDecoder().decode(secret);
+        if (keyBytes.length < 32) {
+            throw new IllegalArgumentException("JWT_SECRET must encode at least 32 bytes");
+        }
 
         return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
