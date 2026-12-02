@@ -5,6 +5,7 @@ own history.
 
 ## Table of Contents
 
+- [Screenshots](#screenshots)
 - [1. Project Overview](#1-project-overview)
 - [2. Key Features](#2-key-features)
 - [3. Technology Stack](#3-technology-stack)
@@ -20,6 +21,20 @@ own history.
 - [13. Known Limitations](#13-known-limitations)
 - [14. Future Improvements](#14-future-improvements)
 - [Author](#author)
+
+## Screenshots
+
+### Desktop
+
+Transaction history with date filters, sorting by amount, and pagination.
+
+![Desktop transaction history with date filters and pagination](docs/screenshots/transactions-desktop.jpg)
+
+### Mobile
+
+Transaction history with collapsed filters and one transaction expanded.
+
+![Mobile transaction history with one transaction expanded](docs/screenshots/transactions-mobile.jpg)
 
 ## 1. Project Overview
 
@@ -446,7 +461,18 @@ cd secure-ledger
 
 ### Start the Application
 
-From the repository root:
+From the repository root, create a local environment file:
+
+```bash
+umask 077
+test -f .env || cp .env.example .env
+```
+
+Generate a database password with `openssl rand -hex 24` and a signing
+key with `openssl rand -base64 32`. Put the two values in
+`DB_PASSWORD` and `JWT_SECRET` in `.env`, respectively.
+
+Start the stack:
 
 ```bash
 docker compose up --build -d
@@ -519,29 +545,22 @@ Use it only when a complete local environment reset is intended.
 
 ## 9. Environment Configuration
 
-Docker Compose provides default values for local development and
-evaluation.
-
-Creating a `.env` file is optional when using the default configuration.
-
-To customize the environment:
-
-```bash
-cp .env.example .env
-```
+Docker Compose uses defaults for local ports and service names. It
+requires a database password and a JWT signing key in the environment
+or in a local `.env` file.
 
 ### Backend and Database Variables
 
-| Variable             | Default                                     | Purpose                                   |
-| -------------------- | ------------------------------------------- | ----------------------------------------- |
-| DB_NAME              | secure_ledger                               | PostgreSQL database name                  |
-| DB_USERNAME          | ledger_user                                 | Database username                         |
-| DB_PASSWORD          | ledger_local_dev                            | Local database password                   |
-| DB_PORT              | 5433                                        | Host database port                        |
-| DB_URL               | See .env.example                            | JDBC URL for standalone backend execution |
-| JWT_SECRET           | Local evaluation key                        | Base64-encoded JWT signing secret         |
-| JWT_EXPIRATION       | 3600                                        | Token lifetime in seconds                 |
-| CORS_ALLOWED_ORIGINS | http://localhost:5173,http://localhost:3000 | Allowed frontend origins                  |
+| Variable             | Default                                     | Purpose                                                          |
+| -------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
+| DB_NAME              | secure_ledger                               | PostgreSQL database name                                         |
+| DB_USERNAME          | ledger_user                                 | Database username                                                |
+| DB_PASSWORD          | Required                                    | Database password                                                |
+| DB_PORT              | 5433                                        | Host database port                                               |
+| DB_URL               | See .env.example                            | JDBC URL for standalone backend execution                        |
+| JWT_SECRET           | Required                                    | Base64-encoded signing secret (32 bytes or more before encoding) |
+| JWT_EXPIRATION       | 3600                                        | Token lifetime in seconds                                        |
+| CORS_ALLOWED_ORIGINS | http://localhost:5173,http://localhost:3000 | Allowed frontend origins                                         |
 
 Inside Docker Compose, the backend connects to PostgreSQL using the
 internal Docker network and the `postgres` service hostname.
@@ -565,20 +584,11 @@ the direct backend API URL.
 
 ### Important Security Notice
 
-The default database password and JWT signing key are intentionally
-provided to simplify local evaluation.
-
-They are public development values and must never be used in production.
-
-A production environment must use independently generated secrets,
-appropriate network restrictions, HTTPS, and a restricted database
-account.
-
-The default JWT signing key is publicly known and therefore cannot
-provide trustworthy authentication outside an isolated evaluation
-environment.
-
-Real `.env` files must not be committed to version control.
+Use different secrets in each environment and keep local `.env` files
+out of version control. With an existing PostgreSQL volume, use the
+database role's current password or rotate that password separately.
+Use HTTPS, network restrictions, and a restricted database account in
+production.
 
 ## 10. API Documentation
 
@@ -713,6 +723,7 @@ the corresponding UTC interval.
     {
       "id": 1,
       "amount": 150.5,
+      "amountExact": "150.5",
       "currency": "EUR",
       "description": "Invoice payment",
       "counterpartyIban": "DE89370400440532013000",
@@ -727,6 +738,10 @@ the corresponding UTC interval.
   "last": true
 }
 ```
+
+Transaction responses include `amountExact` as a decimal string.
+Use it for display or arithmetic which must preserve all digits.
+The numeric `amount` field remains available for existing clients.
 
 ### HTTP Status Codes
 
@@ -936,8 +951,6 @@ Current limitations include:
   issued token before its expiration.
 - Amount sorting compares nominal monetary values without currency
   conversion.
-- Backend monetary storage is exact, but numeric JSON responses are
-  represented using JavaScript numbers in the frontend.
 - Transaction creation does not implement server-side idempotency keys.
 - Offset-based pagination may become less efficient for very large
   transaction histories.
@@ -945,8 +958,7 @@ Current limitations include:
   than exhaustive security, concurrency, or performance testing.
 - Generic authentication errors reduce account enumeration through
   response messages but do not eliminate timing-based differences.
-- Docker Compose includes local evaluation defaults and is not a
-  production-hardened deployment configuration.
+- Docker Compose targets local evaluation.
 
 ## 14. Future Improvements
 
@@ -954,10 +966,6 @@ Current limitations include:
   CSRF protection.
 - Add idempotency keys so retrying a submission cannot create a duplicate
   transaction.
-- Add an automated test that verifies each user's history contains only
-  their own transactions.
-- Keep amounts as decimal strings in the API response and in the browser
-  to preserve their exact value.
 
 ## Author
 
