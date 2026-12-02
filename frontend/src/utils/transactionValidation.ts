@@ -80,6 +80,9 @@ export function validateTransaction(
 
   if (!form.description.trim()) {
     errors.description = "Description is required.";
+  } else if (form.description.includes("\0")) {
+    // PostgreSQL rejects null characters in strings.
+    errors.description = "Description must not contain a null character.";
   } else if (form.description.length > 500) {
     errors.description = "Description cannot exceed 500 characters.";
   }

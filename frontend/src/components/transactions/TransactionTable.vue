@@ -25,13 +25,21 @@ const amountFormatter = new Intl.NumberFormat("en-GB", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
 });
+const integerFormatter = new Intl.NumberFormat("en-GB");
 
 function formatDate(value: string): string {
   return dateFormatter.format(new Date(value));
 }
 
-function formatAmount(value: number): string {
-  return amountFormatter.format(value);
+function formatAmount(transaction: ITransactionResponse): string {
+  // Older API responses may only include the numeric amount.
+  if (transaction.amountExact === undefined) {
+    return amountFormatter.format(transaction.amount);
+  }
+
+  // Group the integer digits with BigInt and keep the decimal digits as text to avoid rounding.
+  const [integer = "0", fraction = ""] = transaction.amountExact.split(".");
+  return integerFormatter.format(BigInt(integer)) + "." + fraction.padEnd(2, "0");
 }
 </script>
 
@@ -74,7 +82,7 @@ function formatAmount(value: number): string {
           <td
             class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-slate-900"
           >
-            {{ formatAmount(transaction.amount) }}
+            {{ formatAmount(transaction) }}
           </td>
 
           <td class="px-5 py-4 font-medium text-slate-700">
@@ -121,7 +129,7 @@ function formatAmount(value: number): string {
             <span
               class="wrap-anywhere text-right text-sm font-semibold tabular-nums text-slate-900"
             >
-              {{ formatAmount(transaction.amount) }}
+              {{ formatAmount(transaction) }}
               <span class="text-xs font-medium text-slate-600">
                 {{ transaction.currency }}
               </span>

@@ -19,6 +19,7 @@ export function useCreateTransaction() {
     mutationKey: ["transactions", "create"],
 
     mutationFn: async (variables: CreateTransactionVariables) => {
+      // Recheck the original session in case the mutation was queued before it ran.
       if (
         !authStore.hasValidSession() ||
         authStore.userId !== variables.userId ||
@@ -31,6 +32,7 @@ export function useCreateTransaction() {
     },
 
     onSuccess: async (_transaction, variables) => {
+      // A response can arrive after logout or a new sign-in, even for the same user.
       if (
         !authStore.hasValidSession() ||
         authStore.userId !== variables.userId ||
@@ -39,11 +41,14 @@ export function useCreateTransaction() {
         return;
       }
 
+      // The key prefix invalidates all cached pages and filters for this user.
+      // Wait for active history refreshes to settle before reporting the save.
       await queryClient.invalidateQueries({
         queryKey: ["transactions", variables.userId],
       });
     },
 
+    // A timed-out request may have saved the transaction. Retrying can create a duplicate.
     retry: false,
   });
 

@@ -22,6 +22,7 @@ const dialog = ref<HTMLDialogElement | null>(null);
 watch(
   () => props.open,
   async (open) => {
+    // Wait for Vue to render the dialog before calling its native methods.
     await nextTick();
 
     const element = dialog.value;
@@ -47,6 +48,7 @@ function requestClose(): void {
 }
 
 function handleCancel(event: Event): void {
+  // Send native cancel events through the busy check before closing.
   event.preventDefault();
   requestClose();
 }

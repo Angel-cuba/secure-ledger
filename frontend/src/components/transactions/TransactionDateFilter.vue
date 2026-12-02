@@ -4,10 +4,7 @@ import { computed, ref } from "vue";
 import CustomButton from "../ui/CustomButton.vue";
 import FeedbackMessage from "../ui/FeedbackMessage.vue";
 
-interface IDateRange {
-  startDate: string;
-  endDate: string;
-}
+import type { ITransactionDateRange } from "../../types/transaction";
 
 const props = withDefaults(
   defineProps<{
@@ -19,7 +16,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  apply: [range: IDateRange];
+  apply: [range: ITransactionDateRange];
   clear: [];
 }>();
 
