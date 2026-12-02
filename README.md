@@ -1,978 +1,466 @@
 # Secure Ledger
 
-Secure Ledger lets signed-in users record transactions and review their
-own history.
+Secure Ledger is a web application for recording financial transactions and
+reviewing a private transaction history. Create an account, record a transaction,
+and browse your history by date or amount. Filters and pagination run on the
+server so the browser only loads the page it needs.
+
+Each entry records an amount, currency, description, counterparty IBAN, and
+creation time. The account that creates it owns the record. The IBAN is a
+reference that identifies the counterparty within the ledger.
 
 ## Table of Contents
 
+- [Run locally](#run-locally)
 - [Screenshots](#screenshots)
-- [1. Project Overview](#1-project-overview)
-- [2. Key Features](#2-key-features)
-- [3. Technology Stack](#3-technology-stack)
-- [4. System Architecture](#4-system-architecture)
-- [5. Project Structure](#5-project-structure)
-- [6. Database Design](#6-database-design)
-- [7. Security](#7-security)
-- [8. Getting Started](#8-getting-started)
-- [9. Environment Configuration](#9-environment-configuration)
-- [10. API Documentation](#10-api-documentation)
-- [11. API Testing](#11-api-testing)
-- [12. Technical Decisions and Trade-offs](#12-technical-decisions-and-trade-offs)
-- [13. Known Limitations](#13-known-limitations)
-- [14. Future Improvements](#14-future-improvements)
+- [What to try](#what-to-try)
+- [Architecture](#architecture)
+- [Project structure](#project-structure)
+- [Database design](#database-design)
+- [Security](#security)
+- [API and Postman](#api-and-postman)
+- [Technical decisions](#technical-decisions)
+- [Known limitations and next steps](#known-limitations-and-next-steps)
 - [Author](#author)
 
-## Screenshots
+## Run locally
 
-### Desktop
+Use Git and Docker with Compose v2. The commands below use a POSIX shell and
+OpenSSL to generate two local secrets. The containers supply Java, Maven,
+Node.js, and PostgreSQL.
 
-Transaction history with date filters, sorting by amount, and pagination.
-
-![Desktop transaction history with date filters and pagination](docs/screenshots/transactions-desktop.jpg)
-
-### Mobile
-
-Transaction history with collapsed filters and one transaction expanded.
-
-![Mobile transaction history with one transaction expanded](docs/screenshots/transactions-mobile.jpg)
-
-## 1. Project Overview
-
-The application combines a Spring Boot REST API, a PostgreSQL database,
-and a Vue 3 frontend, with Docker Compose providing a reproducible
-environment for development and evaluation.
-
-### Project Objectives
-
-- Secure authentication and authorization.
-- Financial transaction integrity.
-- User-level data isolation.
-- Input validation and defensive programming.
-- Efficient transaction retrieval.
-- Responsive and accessible user interface.
-- Reproducible development and deployment environments.
-
-## 2. Key Features
-
-### Authentication
-
-- User registration and login.
-- JWT-based stateless authentication.
-- BCrypt password hashing.
-- Protected frontend routes.
-- Automatic session expiration.
-- Generic error responses for invalid credentials.
-
-### Transaction Management
-
-- Create and retrieve financial transactions.
-- User-specific transaction history.
-- Server-side pagination.
-- Sorting by creation date and amount.
-- Date range filtering.
-- Currency and IBAN validation.
-- Positive monetary amount validation.
-- Automatic transaction history updates after successful creation.
-
-### User Experience
-
-- Responsive layouts for desktop, tablet, and mobile devices.
-- Reusable form and interface components.
-- Inline form validation.
-- Loading, empty, success, and error states.
-- Accessible form controls and feedback messages.
-- Transaction creation through a modal dialog.
-
-## 3. Technology Stack
-
-### Backend
-
-| Technology               | Purpose                                      |
-| ------------------------ | -------------------------------------------- |
-| Java 21 LTS              | Application programming language             |
-| Spring Boot 4            | REST API and application framework           |
-| Spring Security          | Authentication and authorization             |
-| Spring Data JPA          | Persistence abstraction                      |
-| Hibernate                | Object-relational mapping                    |
-| PostgreSQL 16            | Relational database                          |
-| Flyway                   | Database schema migrations                   |
-| Jakarta Bean Validation  | Request validation                           |
-| Apache Commons Validator | IBAN validation                              |
-| Maven Wrapper            | Dependency management and application builds |
-| Springdoc OpenAPI        | API contract documentation                   |
-
-### Frontend
-
-| Technology         | Purpose                                  |
-| ------------------ | ---------------------------------------- |
-| Vue 3              | Component-based user interface           |
-| TypeScript         | Static typing                            |
-| Vite               | Development server and production builds |
-| Tailwind CSS 4     | Responsive styling                       |
-| Pinia              | Authentication state management          |
-| TanStack Vue Query | Server state and cache management        |
-| Vue Router         | Navigation and route protection          |
-| Axios              | HTTP communication                       |
-
-### Infrastructure and Development
-
-| Technology         | Purpose                               |
-| ------------------ | ------------------------------------- |
-| Docker             | Application containerization          |
-| Docker Compose     | Multi-container orchestration         |
-| Nginx              | Static file serving and reverse proxy |
-| Git                | Version control                       |
-| GitHub             | Source code repository                |
-| Postman Collection | API evaluation                        |
-| Newman             | Command-line API collection execution |
-
-## 4. System Architecture
-
-Secure Ledger follows a layered backend architecture and a component-based
-frontend architecture.
-
-The frontend communicates with the backend through a REST API.
-The backend is responsible for authentication, authorization, business
-validation, and persistence.
-
-### Architecture Diagram
-
-```mermaid
-flowchart TD
-    Browser["Web Browser"]
-
-    subgraph Frontend["Frontend Container"]
-        Nginx["Nginx"]
-        Vue["Vue 3 Application"]
-    end
-
-    subgraph Backend["Backend Container"]
-        Security["Spring Security / JWT"]
-        Controllers["REST Controllers"]
-        Services["Service Layer"]
-        Repositories["Spring Data JPA / Hibernate"]
-    end
-
-    subgraph Database["Database Container"]
-        PostgreSQL[("PostgreSQL")]
-    end
-
-    Browser -->|HTTP :3000| Nginx
-    Nginx -->|Static assets| Vue
-    Nginx -->|Reverse proxy /api/v1| Security
-    Security --> Controllers
-    Controllers --> Services
-    Services --> Repositories
-    Repositories -->|JDBC| PostgreSQL
-```
-
-### Backend Responsibilities
-
-- **Controller layer:** HTTP request handling and API contracts.
-- **Service layer:** business logic, transaction boundaries, and
-  authenticated user ownership.
-- **Repository layer:** database access and paginated queries.
-- **Security layer:** JWT generation, validation, authentication,
-  and authorization.
-- **DTO layer:** request validation and controlled API representations.
-- **Exception handling:** consistent HTTP error responses.
-
-### Frontend Responsibilities
-
-- **Views:** authentication pages and transaction dashboard.
-- **Components:** reusable interface elements and transaction controls.
-- **Services:** centralized communication with the REST API.
-- **Hooks:** transaction queries and mutations.
-- **Stores:** authentication state and session lifecycle.
-- **Router:** navigation and access control.
-- **Utilities:** validation, JWT decoding, and API error normalization.
-
-### Transaction Request Flow
-
-1. The user submits a transaction through the frontend.
-2. Client-side validation checks the submitted values.
-3. Axios sends the request with the JWT access token.
-4. Spring Security validates the token.
-5. The backend validates the request body.
-6. The service resolves ownership from the authenticated user identity.
-7. The transaction is persisted in PostgreSQL.
-8. The API returns the created transaction.
-9. Vue Query invalidates the relevant transaction queries.
-10. The transaction history updates without a full page reload.
-
-## 5. Project Structure
-
-```text
-secure-ledger/
-├── backend/
-│   ├── .mvn/
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/dev/angelaraoz/secureledger/
-│   │   │   │   ├── auth/
-│   │   │   │   ├── config/
-│   │   │   │   ├── exception/
-│   │   │   │   ├── security/
-│   │   │   │   ├── transaction/
-│   │   │   │   └── user/
-│   │   │   └── resources/
-│   │   │       ├── db/migration/
-│   │   │       └── application.yaml
-│   │   └── test/
-│   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── mvnw
-│   ├── mvnw.cmd
-│   └── pom.xml
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── hooks/
-│   │   ├── router/
-│   │   ├── services/
-│   │   ├── stores/
-│   │   ├── types/
-│   │   ├── utils/
-│   │   ├── views/
-│   │   ├── App.vue
-│   │   ├── main.ts
-│   │   └── style.css
-│   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── .env.example
-│   ├── nginx.conf
-│   ├── package.json
-│   └── package-lock.json
-├── .env.example
-├── .gitignore
-├── docker-compose.yml
-├── postman_collection.json
-└── README.md
-```
-
-## 6. Database Design
-
-The application uses a relational data model consisting of users and
-financial transactions.
-
-### Entity Relationship Diagram
-
-```mermaid
-erDiagram
-    USERS ||--o{ TRANSACTIONS : owns
-
-    USERS {
-        bigint id PK
-        varchar username UK
-        varchar password_hash
-    }
-
-    TRANSACTIONS {
-        bigint id PK
-        bigint user_id FK
-        numeric amount
-        varchar currency
-        varchar description
-        varchar counterparty_iban
-        timestamptz created_at
-    }
-```
-
-### Users
-
-| Column        | Type         | Purpose                |
-| ------------- | ------------ | ---------------------- |
-| id            | BIGINT       | Primary key            |
-| username      | VARCHAR(100) | Unique user identifier |
-| password_hash | VARCHAR(255) | BCrypt password hash   |
-
-### Transactions
-
-| Column            | Type          | Purpose                              |
-| ----------------- | ------------- | ------------------------------------ |
-| id                | BIGINT        | Primary key                          |
-| user_id           | BIGINT        | Foreign key referencing the owner    |
-| amount            | NUMERIC(19,4) | Exact monetary amount                |
-| currency          | VARCHAR(3)    | ISO 4217 currency code               |
-| description       | VARCHAR(500)  | Transaction description              |
-| counterparty_iban | VARCHAR(34)   | Counterparty bank account identifier |
-| created_at        | TIMESTAMPTZ   | Transaction creation timestamp       |
-
-### Data Integrity
-
-The database schema enforces:
-
-- Primary key uniqueness.
-- Unique usernames.
-- Mandatory transaction ownership.
-- Referential integrity through foreign keys.
-- Positive monetary amounts.
-- Currency and IBAN format constraints.
-- Non-empty transaction descriptions.
-- Required transaction timestamps.
-
-Monetary amounts are represented using Java `BigDecimal` and PostgreSQL
-`NUMERIC(19,4)` to avoid floating-point arithmetic in backend financial
-data processing.
-
-The backend additionally validates currency codes and IBAN checksums.
-
-### Database Migrations
-
-Flyway manages the database schema through versioned SQL migrations.
-
-| Migration                            | Purpose                                                  |
-| ------------------------------------ | -------------------------------------------------------- |
-| V1\_\_create_users_table.sql         | Creates the users table                                  |
-| V2\_\_create_transactions_table.sql  | Creates the transactions table and integrity constraints |
-| V3\_\_create_transaction_indexes.sql | Creates transaction retrieval indexes                    |
-
-Migrations are executed automatically when the backend starts.
-
-Hibernate validates the database schema instead of generating or modifying
-it automatically.
-
-### Indexing Strategy
-
-A composite B-tree index is defined on:
-
-```sql
-(user_id, created_at DESC, id DESC)
-```
-
-The index supports user-scoped transaction retrieval, date range filtering,
-and the default chronological ordering.
-
-Transaction retrieval uses server-side pagination to limit the number of
-records returned by each request.
-
-A secondary identifier-based ordering provides deterministic results when
-multiple transactions have the same primary sorting value.
-
-## 7. Security
-
-### Authentication
-
-The application uses stateless JWT authentication.
-
-- Passwords are hashed using BCrypt before persistence.
-- Successful registration and login return a signed JWT.
-- JWTs are signed using HS256.
-- The token subject contains the authenticated user's identifier.
-- Token signatures, expiration, and issuer are validated by the backend.
-- The default access token lifetime is one hour.
-- Protected requests require a valid Bearer token.
-
-Example authorization header:
-
-```http
-Authorization: Bearer <access-token>
-```
-
-### Authorization and User Isolation
-
-Transaction ownership is resolved from the authenticated JWT subject.
-
-The backend does not rely on a client-supplied user identifier when
-creating or retrieving transactions.
-
-Transaction queries are scoped to the authenticated user, preventing
-access to another user's transaction history through the exposed API.
-
-This design addresses Broken Object Level Authorization (BOLA) risks
-within the implemented transaction operations.
-
-Frontend route guards improve navigation and user experience but are
-not treated as a substitute for backend authorization.
-
-### Input Validation
-
-Validation is applied at multiple levels:
-
-1. Frontend validation for immediate user feedback.
-2. Backend request validation for authoritative business rules.
-3. Database constraints for persistent data integrity.
-
-The application validates:
-
-- Username and password requirements.
-- BCrypt password byte-length limitations.
-- Positive transaction amounts.
-- Monetary precision and scale.
-- Supported ISO 4217 currency codes.
-- Transaction description length.
-- IBAN format and checksum.
-- Pagination parameters.
-- Supported sorting fields and directions.
-- Date range consistency.
-
-### Session Management
-
-Access tokens are stored in memory on the frontend.
-
-Tokens are not persisted in `localStorage` or `sessionStorage`.
-
-```bash
-The frontend clears authentication state and cached server data when
-the session expires or the user logs out.
-
-Refreshing the browser requires authentication again.
-```
-
-### Error Handling
-
-The API uses RFC 9457 Problem Details for consistent error responses.
-
-Invalid authentication credentials return a generic HTTP 401 response
-without distinguishing between an unknown username and an incorrect
-password.
-
-Unexpected server errors are logged internally without exposing stack
-traces to API consumers.
-
-### CORS and Network Configuration
-
-Allowed frontend origins are explicitly configured.
-
-The Docker environment uses an Nginx reverse proxy to provide same-origin
-communication between the frontend and the REST API.
-
-Database, backend, and frontend ports are published on the host loopback
-interface for local evaluation.
-
-## 8. Getting Started
-
-### Prerequisites
-
-- Git
-- Docker Engine or Docker Desktop
-- Docker Compose v2
-
-A local Java, Maven, Node.js, or PostgreSQL installation is not required
-when running the complete application through Docker Compose.
-
-### Clone the Repository
+### Clone and configure
 
 ```bash
 git clone https://github.com/Angel-cuba/secure-ledger.git
 cd secure-ledger
-```
-
-### Start the Application
-
-From the repository root, create a local environment file:
-
-```bash
-umask 077
 test -f .env || cp .env.example .env
 ```
 
-Generate a database password with `openssl rand -hex 24` and a signing
-key with `openssl rand -base64 32`. Put the two values in
-`DB_PASSWORD` and `JWT_SECRET` in `.env`, respectively.
+Open `.env` in the repository root. For a fresh install, run both commands and
+paste each result into its corresponding field.
 
-Start the stack:
+| Variable | Command | Used for |
+| --- | --- | --- |
+| `DB_PASSWORD` | `openssl rand -hex 24` | PostgreSQL password |
+| `JWT_SECRET` | `openssl rand -base64 32` | Signing access tokens |
+
+The other values in [`.env.example`](.env.example) already work for a local run.
+Keep `.env` local. If you are reusing an existing PostgreSQL volume, keep the
+database role's current password. PostgreSQL retains the password set when the
+volume was initialized, or the one set through a later password change.
+
+### Start and open the app
+
+From the repository root, run:
 
 ```bash
 docker compose up --build -d
 ```
 
-Docker Compose will:
+Open [Secure Ledger](http://localhost:3000) and select **Create an account**.
+After registering, choose **New transaction** to record your first entry. The
+history refreshes after the API confirms the save.
 
-1. Start PostgreSQL.
-2. Wait for the database health check.
-3. Build and start the Spring Boot backend.
-4. Apply Flyway database migrations during backend startup.
-5. Build the Vue application.
-6. Serve the frontend through Nginx.
+The first build may take a few minutes. Compose waits for PostgreSQL's health
+check before starting Spring Boot. If the frontend appears before registration
+or login works, wait for the backend to finish starting and running its Flyway
+migrations. `docker compose logs backend` shows startup progress if needed.
 
-The initial build may take several minutes while dependencies and
-container images are downloaded.
+| Address | Used for |
+| --- | --- |
+| [http://localhost:3000](http://localhost:3000) | Web application |
+| `http://127.0.0.1:8080/api/v1` | Direct API access from Postman |
+| [http://localhost:8080/v3/api-docs](http://localhost:8080/v3/api-docs) | OpenAPI specification |
 
-Allow the backend to complete its startup before using the application.
+PostgreSQL uses the named volume `postgres_data`. Accounts and transactions
+persist across container restarts and subsequent runs. Each new installation
+starts with an empty ledger ready for registration.
 
-### Application URLs
+### Local settings
 
-| Service          | Address                                |
-| ---------------- | -------------------------------------- |
-| Frontend         | http://localhost:3000                  |
-| Backend REST API | http://localhost:8080/api/v1           |
-| OpenAPI JSON     | http://localhost:8080/v3/api-docs      |
-| OpenAPI YAML     | http://localhost:8080/v3/api-docs.yaml |
-| PostgreSQL       | localhost:5433                         |
+The standard setup only requires the two secrets above. The remaining settings
+are useful if you already have other services running locally or if you want
+to run the frontend and backend separately.
 
-### First Use
+| Setting | Default or source | When it matters |
+| --- | --- | --- |
+| `DB_NAME`, `DB_USERNAME` | `secure_ledger`, `ledger_user` | PostgreSQL database and role created when the volume is first initialized. |
+| `DB_PORT` | `5433` | Host PostgreSQL port. Change it if that port is already in use. |
+| `DB_URL` | Root `.env.example` | JDBC URL for Spring Boot when it runs on the host. Compose supplies an internal URL using `postgres:5432`. |
+| `JWT_EXPIRATION` | `3600` | Access token lifetime in seconds. |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | Browser origins allowed to call a separately hosted backend. |
+| `VITE_API_BASE_URL` | `/api/v1` in Docker | Compose routes it through Nginx. The standalone Vite example points directly to the backend. |
 
-1. Open http://localhost:3000.
-2. Register a new user account.
-3. Create a financial transaction.
-4. Review the transaction history.
-5. Explore pagination, sorting, and date range filtering.
+The frontend and API ports are published in
+[`docker-compose.yml`](docker-compose.yml). If you change the published API
+port, use the new port for the OpenAPI links and for `baseUrl` in Postman.
 
-No predefined user account or manual database initialization is required.
+If startup fails with a missing secret, check the root `.env` and the names
+of the two fields. If PostgreSQL starts but the backend cannot sign in to it,
+check whether the project is reusing a volume with a different password.
+If the app asks you to sign in after a reload, use the account you already
+created. Its transaction history stays in PostgreSQL.
 
-### Check Container Status
+## Screenshots
 
-```bash
-docker compose ps
+### Desktop
+
+![Desktop transaction history with date filters and pagination](docs/screenshots/transactions-desktop.jpg)
+
+### Mobile
+
+![Mobile transaction history with one transaction expanded](docs/screenshots/transactions-mobile.jpg)
+
+## What to try
+
+| Check | What you should see |
+| --- | --- |
+| Register an account | The transaction history opens with an empty state. |
+| Save a transaction | The dialog closes after the save, and the history refreshes. |
+| Enter an invalid amount or IBAN | The form shows a message next to the relevant field. |
+| Sort or change the page size | The API returns an updated page ordered by date or amount. |
+| Apply and clear a date range | The history updates, and both selected calendar days are included in UTC. |
+| Sign out and register a second account | The second account has its own empty history. Signing back into the first account restores its entries. |
+
+For a quick transaction, use an amount of `150.50`, currency `EUR`, a short
+description such as `Invoice payment`, and the example IBAN
+`DE89370400440532013000` documented in OpenAPI. To try pagination, save at
+least six entries and choose **5** as the page size. Use different amounts so
+the order is easy to compare when switching between sort options.
+
+You can apply today's UTC date as both ends of the filter to show entries
+created today. Pick an earlier range to see the empty result, then clear the
+filter to return to the full history for that account.
+
+To try the responsive layout, narrow the browser window or use its mobile
+preview. The desktop table becomes a list with expandable rows. Amount and date
+stay visible alongside the description. Expanding a row shows the full
+description, the time in UTC, and the counterparty IBAN.
+
+The transaction form uses field labels and inline feedback. You can open the
+form and move through its fields with the keyboard. The dialog can be closed
+with Escape while it is idle, and its close action is disabled while a save
+is in progress.
+
+## Architecture
+
+The browser runs a Vue application served by Nginx. The frontend calls the
+relative path `/api/v1`, and Nginx forwards those requests to Spring Boot.
+Spring Security resolves the authenticated account, and Spring Data JPA reads
+and writes transactions in PostgreSQL.
+
+```mermaid
+flowchart LR
+    Browser["Browser with Vue 3"]
+    Nginx["Nginx · frontend"]
+    API["Spring Boot · REST API"]
+    Database[("PostgreSQL")]
+
+    Browser -->|Page and API requests| Nginx
+    Nginx -->|Proxy /api/v1| API
+    API -->|Spring Data JPA| Database
 ```
 
-### View Application Logs
-
-```bash
-docker compose logs -f backend
-```
-
-### Stop the Application
-
-```bash
-docker compose down
-```
-
-Transaction data is preserved in a named PostgreSQL volume.
-
-### Reset the Local Database
-
-```bash
-docker compose down -v
-```
-
-**Warning:** This command permanently removes the project's database
-volume, including registered users and recorded transactions.
-
-Use it only when a complete local environment reset is intended.
-
-## 9. Environment Configuration
-
-Docker Compose uses defaults for local ports and service names. It
-requires a database password and a JWT signing key in the environment
-or in a local `.env` file.
-
-### Backend and Database Variables
-
-| Variable             | Default                                     | Purpose                                                          |
-| -------------------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| DB_NAME              | secure_ledger                               | PostgreSQL database name                                         |
-| DB_USERNAME          | ledger_user                                 | Database username                                                |
-| DB_PASSWORD          | Required                                    | Database password                                                |
-| DB_PORT              | 5433                                        | Host database port                                               |
-| DB_URL               | See .env.example                            | JDBC URL for standalone backend execution                        |
-| JWT_SECRET           | Required                                    | Base64-encoded signing secret (32 bytes or more before encoding) |
-| JWT_EXPIRATION       | 3600                                        | Token lifetime in seconds                                        |
-| CORS_ALLOWED_ORIGINS | http://localhost:5173,http://localhost:3000 | Allowed frontend origins                                         |
-
-Inside Docker Compose, the backend connects to PostgreSQL using the
-internal Docker network and the `postgres` service hostname.
-
-The standalone JDBC URL is not used for the containerized database
-connection.
-
-### Frontend Configuration
-
-| Variable          | Value   |
-| ----------------- | ------- |
-| VITE_API_BASE_URL | /api/v1 |
-
-The Docker frontend uses a relative API base URL.
-
-Nginx forwards API requests to the backend service without requiring
-the browser to resolve internal Docker hostnames.
-
-For standalone frontend development, `frontend/.env.example` contains
-the direct backend API URL.
-
-### Important Security Notice
-
-Use different secrets in each environment and keep local `.env` files
-out of version control. With an existing PostgreSQL volume, use the
-database role's current password or rotate that password separately.
-Use HTTPS, network restrictions, and a restricted database account in
-production.
-
-## 10. API Documentation
-
-The API is documented using OpenAPI 3.0.
-
-The OpenAPI specification is generated from the backend implementation
-and is available in JSON and YAML formats.
-
-### Endpoints
-
-| Method | Endpoint              | Authentication | Description                  |
-| ------ | --------------------- | -------------- | ---------------------------- |
-| POST   | /api/v1/auth/register | No             | Register a user              |
-| POST   | /api/v1/auth/login    | No             | Authenticate a user          |
-| POST   | /api/v1/transactions  | Yes            | Create a transaction         |
-| GET    | /api/v1/transactions  | Yes            | Retrieve transaction history |
-
-### Register a User
-
-```http
-POST /api/v1/auth/register
-Content-Type: application/json
-```
-
-```json
-{
-  "username": "ledgeruser",
-  "password": "LedgerTest2026!"
-}
-```
-
-Expected status: `201 Created`.
-
-### Authenticate a User
-
-```http
-POST /api/v1/auth/login
-Content-Type: application/json
-```
-
-```json
-{
-  "username": "ledgeruser",
-  "password": "LedgerTest2026!"
-}
-```
-
-Expected status: `200 OK`.
-
-Example authentication response:
-
-```json
-{
-  "accessToken": "<jwt-access-token>",
-  "tokenType": "Bearer"
-}
-```
-
-### Create a Transaction
-
-```http
-POST /api/v1/transactions
-Authorization: Bearer <access-token>
-Content-Type: application/json
-```
-
-```json
-{
-  "amount": 150.5,
-  "currency": "EUR",
-  "description": "Invoice payment",
-  "counterpartyIban": "DE89370400440532013000"
-}
-```
-
-Expected status: `201 Created`.
-
-### Retrieve Transactions
-
-```http
-GET /api/v1/transactions?page=0&size=10&sort=createdAt,desc
-Authorization: Bearer <access-token>
-```
-
-Expected status: `200 OK`.
-
-### Query Parameters
-
-| Parameter | Default        | Description                   |
-| --------- | -------------- | ----------------------------- |
-| page      | 0              | Zero-based page index         |
-| size      | 10             | Page size between 1 and 50    |
-| sort      | createdAt,desc | Sorting field and direction   |
-| startDate | Optional       | Inclusive UTC start timestamp |
-| endDate   | Optional       | Exclusive UTC end timestamp   |
-
-Supported sorting fields:
-
-- `createdAt`
-- `amount`
-
-Supported sorting directions:
-
-- `asc`
-- `desc`
-
-Both date parameters must be provided when applying a date range filter.
-
-Unsupported and duplicate query parameters are rejected.
-
-### Date Range Example
-
-```http
-GET /api/v1/transactions?startDate=2026-11-01T00:00:00Z&endDate=2026-12-01T00:00:00Z
-Authorization: Bearer <access-token>
-```
-
-Date filtering uses a half-open interval:
-
-```text
-startDate <= createdAt < endDate
-```
-
-The frontend converts the selected inclusive calendar date range into
-the corresponding UTC interval.
-
-### Paginated Response
-
-```json
-{
-  "content": [
-    {
-      "id": 1,
-      "amount": 150.5,
-      "amountExact": "150.5",
-      "currency": "EUR",
-      "description": "Invoice payment",
-      "counterpartyIban": "DE89370400440532013000",
-      "createdAt": "2026-11-30T10:30:00Z"
-    }
-  ],
-  "page": 0,
-  "size": 10,
-  "totalElements": 1,
-  "totalPages": 1,
-  "first": true,
-  "last": true
-}
-```
-
-Transaction responses include `amountExact` as a decimal string.
-Use it for display or arithmetic which must preserve all digits.
-The numeric `amount` field remains available for existing clients.
-
-### HTTP Status Codes
-
-| Status | Meaning                                               |
-| ------ | ----------------------------------------------------- |
-| 200    | Successful request                                    |
-| 201    | Resource successfully created                         |
-| 400    | Malformed request or invalid query parameters         |
-| 401    | Invalid credentials or missing/invalid authentication |
-| 403    | Access denied                                         |
-| 409    | Username already exists                               |
-| 422    | Request validation failed                             |
-| 500    | Unexpected server error                               |
-
-### Validation Error Example
-
-```json
-{
-  "title": "Validation failed",
-  "status": 422,
-  "detail": "One or more fields are invalid",
-  "instance": "/api/v1/transactions",
-  "errors": {
-    "amount": "Amount must be positive"
-  }
-}
-```
-
-The frontend uses normalized API errors and field-specific validation
-messages to provide meaningful user feedback.
-
-## 11. API Testing
-
-The repository includes a Postman v2.1 collection:
-
-```text
-postman_collection.json
-```
-
-The collection can be imported into Postman and executed against the
-running Docker environment.
-
-It automatically generates a test username, captures JWT access tokens,
-and reuses them for authenticated requests.
-
-### Execute with Postman
-
-1. Start the application using Docker Compose.
-2. Import `postman_collection.json`.
-3. Open the Secure Ledger API collection.
-4. Run all requests in their defined order.
-
-The default API base URL is:
-
-```text
-http://127.0.0.1:8080/api/v1
-```
-
-### Execute with Newman
-
-Alternatively, the collection can be executed from the command line.
-
-Node.js and npm are required for this optional testing method.
-
-```bash
-npx --yes newman run postman_collection.json
-```
-
-### Collection Coverage
-
-| Category        | Requests |
-| --------------- | -------: |
-| Authentication  |        2 |
-| Transactions    |        6 |
-| Error Scenarios |        6 |
-| Total           |       14 |
-
-The collection covers:
-
-- User registration.
-- Successful authentication.
-- JWT access token retrieval.
-- Transaction creation.
-- Paginated transaction retrieval.
-- Sorting by date.
-- Sorting by amount.
-- Date range filtering.
-- Invalid authentication credentials.
-- Duplicate username registration.
-- Missing authentication.
-- Invalid monetary amounts.
-- Invalid IBAN values.
-- Invalid date ranges.
-
-### Verification Results
-
-The collection was successfully executed using Newman against the
-containerized application.
-
-| Metric              | Result |
-| ------------------- | -----: |
-| Iterations          |      1 |
-| Requests executed   |     14 |
-| Assertions executed |     30 |
-| Failed assertions   |      0 |
-
-Each collection execution creates a new test user and a transaction.
-These records remain in the local database.
-
-The collection contains no preconfigured access tokens or real user
-credentials.
-
-### Additional Manual Verification
-
-The application was also manually verified for:
-
-- User-level transaction isolation.
-- Protected API access.
-- Transaction form validation.
-- Transaction history updates.
-- Pagination with multiple records.
-- Date range filtering.
-- Responsive frontend layouts.
-- Session expiration and logout behavior.
-- Nginx reverse proxy integration.
-- Database migration execution.
-
-## 12. Technical Decisions and Trade-offs
-
-### Layered Backend Architecture
-
-Controllers, services, repositories, DTOs, and security components
-have separate responsibilities.
-
-This approach keeps HTTP handling, business rules, and persistence
-independent and easier to maintain.
-
-### DTO-Based API Contracts
-
-The API defines its request and response fields in DTOs. Database
-entities stay internal.
-
-### Database-Level Financial Integrity
-
-Java BigDecimal and PostgreSQL NUMERIC are used for monetary storage
-and backend processing.
-
-PostgreSQL also checks that amounts are positive and that each transaction
-belongs to an existing user.
-
-### Server-Side Pagination
-
-Transaction retrieval uses server-side pagination, sorting, and filtering
-instead of loading the complete transaction history into the browser.
-
-This limits response sizes and supports more efficient data retrieval
-as transaction history grows.
-
-### Client State and Server State Separation
-
-Pinia manages authentication state.
-
-TanStack Vue Query manages transaction retrieval, mutations, and
-cache invalidation.
-
-Transaction query keys are scoped to the authenticated user, and
-cached data is cleared when the session ends.
-
-### Transaction Submission and Retries
-
-The transaction history updates after the API confirms the save.
-
-I disabled automatic retries for transaction creation. A request can time
-out after the transaction has been saved, so the UI asks the user to check
-their history before trying again.
-
-### Reproducible Container Builds
-
-Multi-stage Docker builds separate compilation dependencies from
-runtime application artifacts.
-
-The backend runs as a non-root user.
-
-The frontend is compiled into static production assets and served
-through Nginx.
-
-The Maven Wrapper and committed npm lock file support consistent
-dependency resolution.
-
-### Reverse Proxy
-
-Nginx provides a single browser-facing origin for the frontend and API.
-
-It also supports Vue Router history mode and returns HTTP 404 for
-missing compiled static assets.
-
-## 13. Known Limitations
-
-The application intentionally focuses on secure transaction recording
-and retrieval rather than implementing a complete banking platform.
-
-Current limitations include:
-
-- Authentication tokens are stored in memory, so refreshing the browser
-  requires authentication again.
-- JWT logout clears the client session but does not revoke an already
-  issued token before its expiration.
-- Amount sorting compares nominal monetary values without currency
-  conversion.
-- Transaction creation does not implement server-side idempotency keys.
-- Offset-based pagination may become less efficient for very large
-  transaction histories.
-- The automated API collection provides functional coverage rather
-  than exhaustive security, concurrency, or performance testing.
-- Generic authentication errors reduce account enumeration through
-  response messages but do not eliminate timing-based differences.
-- Docker Compose targets local evaluation.
-
-## 14. Future Improvements
-
-- Keep users signed in after a page reload with an `HttpOnly` cookie and
+| Layer | Main tools | Responsibility |
+| --- | --- | --- |
+| Frontend | Vue 3, TypeScript, Vite, Tailwind CSS | Authentication screens, transaction form and responsive history |
+| API | Java 21, Spring Boot, Spring Security, Spring Data JPA | REST endpoints, authentication, validation and user-scoped queries |
+| Storage | PostgreSQL 16, Flyway | Persistent data, integrity constraints, migrations and index |
+| Local runtime | Docker Compose, Nginx | Builds and runs the stack, serves the frontend and proxies API requests |
+
+### Backend
+
+- **Controllers** handle HTTP requests, validate incoming DTOs, and return
+  response DTOs. The API exposes defined fields from the contract and keeps
+  persistence entities internal.
+- **Services** handle registration, authentication, transaction creation, and
+  history retrieval. The service layer defines the transaction boundaries.
+- **Repositories** use Spring Data JPA for persistence and user-scoped paginated
+  queries.
+- **Security and error handlers** check tokens before protected requests reach
+  the controllers and convert failures into consistent HTTP responses.
+
+### Frontend
+
+Vue Router controls navigation between registration, login, and the protected
+transaction view. The shared Axios client adds the session token to protected
+requests and passes API errors to the views through a common error format.
+
+Pinia keeps the session in memory. TanStack Vue Query manages the transaction
+history, including loading and refreshing pages. Its cache keys include the
+user and the current page, sort, and filters. When the session ends, the
+frontend clears the cached data.
+
+The dashboard uses shared inputs, feedback messages, pagination, and a native
+dialog for the transaction form. It shows distinct loading, empty, and error
+states so the user can tell whether the request is pending, the filter returned
+no records, or the history could not be loaded.
+
+The filters are applied when the user submits a complete date range. While the
+history is loading, its controls prevent navigation based on an outdated result
+count. The displayed total comes from the API and describes the entire filtered
+result, including other pages.
+
+### How a transaction is saved
+
+1. The form checks the input and shows any validation errors inline.
+2. Axios sends the transaction to the API with the current Bearer token.
+3. Spring Security validates the token. The controller validates the request
+   and identifies the owner from the token's subject.
+4. The service saves the transaction in PostgreSQL and the API returns
+   `201 Created`.
+5. Vue Query refreshes the active history for that user. The current page,
+   sort, and date filters still determine whether the new entry appears there.
+
+## Project structure
+
+| Location | What to look for |
+| --- | --- |
+| [`frontend/src/views/`](frontend/src/views/) and [`components/`](frontend/src/components/) | Login, registration, dashboard, and reusable UI |
+| [`frontend/src/hooks/`](frontend/src/hooks/) and [`services/`](frontend/src/services/) | Transaction queries and mutations, API calls, and Axios interceptors |
+| [`frontend/src/stores/`](frontend/src/stores/) and [`router/`](frontend/src/router/) | Session lifecycle and protected navigation |
+| [`backend/src/main/java/`](backend/src/main/java/dev/angelaraoz/secureledger/) | Spring Boot code grouped by `auth`, `transaction`, `user`, and supporting packages |
+| [`db/migration/`](backend/src/main/resources/db/migration/) | Versioned SQL for the tables and index |
+| [`docker-compose.yml`](docker-compose.yml) | Local services, ports, and database volume |
+| [`postman_collection.json`](postman_collection.json) | Requests and assertions for checking the API |
+
+## Database design
+
+The schema has two tables. A user can have any number of transactions, and
+each transaction must reference one existing user.
+
+| Table | Main fields | Constraints |
+| --- | --- | --- |
+| `users` | ID, username, password hash | Primary key, unique username, required values |
+| `transactions` | ID, owner, amount, currency, description, IBAN, creation time | Owner foreign key, positive amount, required fields, basic format checks |
+
+### Integrity and migrations
+
+The database enforces requirements that must hold for every stored row. It
+rejects a transaction with a missing owner, a non-positive amount, a blank
+description, or a currency or IBAN whose format is invalid. The API also
+validates supported currency codes and IBAN checksums before it attempts to
+save a record.
+
+Amounts use Java `BigDecimal` and PostgreSQL `NUMERIC(19,4)`, with up to four
+decimal places. Creation time is set by the backend, stored as `TIMESTAMPTZ`,
+and used for sorting and filtering.
+
+The transaction form preserves the amount as text while the user edits it so
+the original decimal digits can be sent to the API. Currency and IBAN are
+normalized to uppercase, and spaces in the IBAN are removed before storage.
+The description remains required and is limited to 500 characters.
+
+Flyway runs on startup and applies migrations in order. Hibernate validates
+the resulting schema.
+
+| Migration | Purpose |
+| --- | --- |
+| [V1](backend/src/main/resources/db/migration/V1__create_users_table.sql) | Creates the users table and unique username constraint. |
+| [V2](backend/src/main/resources/db/migration/V2__create_transactions_table.sql) | Creates the transactions table, its foreign key, and integrity constraints. |
+| [V3](backend/src/main/resources/db/migration/V3__create_transaction_indexes.sql) | Adds the index used for looking up a user's history by date. |
+
+### History lookup
+
+The composite index on `(user_id, created_at DESC, id DESC)` supports
+user-scoped history queries with a date range and the default newest-first
+order. The query breaks ties by ID so rows have a consistent order when they
+share the same amount or creation time.
+
+The API filters and sorts the full matching result in PostgreSQL and returns
+one page with pagination metadata. The default page size is 10, with a
+maximum of 50. Changing the filter, sort, or page size in the UI returns to the
+first page.
+
+## Security
+
+### Authentication and ownership
+
+Passwords are hashed with BCrypt before storage. Login returns a generic
+`401` for invalid credentials. Registration checks username uniqueness
+through a database constraint, so two concurrent requests cannot create the
+same username.
+
+The API also checks the size of UTF-8 passwords against BCrypt's 72-byte
+limit. A password can fit the public character limit and still exceed the
+byte limit if it contains multi-byte characters.
+
+Registration and login return an access token. Spring Security validates
+the HS256 signature, issuer, and expiration on protected requests. The
+default token lifetime is one hour and can be set through `JWT_EXPIRATION`
+in seconds.
+
+The transaction API takes the user ID from the verified token. Creation
+associates the new transaction with that user, and all history queries
+include the same ownership condition. Vue Router redirects signed-out
+users to login. The backend enforces access independently of the UI.
+
+### Input and error handling
+
+The frontend validates form fields for immediate feedback. The backend
+enforces the request rules, including amount precision, allowed currencies,
+description length, IBAN checksum, and date and pagination parameters.
+PostgreSQL enforces the constraints that protect stored data.
+
+The API returns Problem Details with an HTTP status and, for applicable
+validation failures, a map of field names to messages. The frontend uses
+that map to show validation feedback and gives the user a general error
+message when a failure is unrelated to a field.
+
+| Status | Cases to look for |
+| --- | --- |
+| `400` | Invalid history query, such as an incomplete or reversed date range. |
+| `401` | Invalid login credentials or a protected request without a valid token. |
+| `409` | Registration with an existing username. |
+| `422` | Request body validation, such as an invalid amount or IBAN. |
+
+### Session and local network
+
+The frontend keeps the JWT in memory and sends it in the
+`Authorization: Bearer <token>` header. The session and cached history
+are cleared on sign-out or expiration. Reloading the page starts a fresh
+frontend session, so the user signs in again.
+
+Compose publishes the frontend, backend, and database on the host loopback
+interface. The web app uses one origin through Nginx. For separate frontend
+development, `CORS_ALLOWED_ORIGINS` controls which browser origins can
+call the API directly, and [`frontend/.env.example`](frontend/.env.example)
+shows the direct backend URL.
+
+The default host ports are `3000` for the app, `8080` for the API, and `5433`
+for PostgreSQL. The backend uses the separate internal Docker address to reach
+PostgreSQL. The backend and frontend only need to coordinate on the API path
+and URL, and the database password stays on the server side.
+
+## API and Postman
+
+The running backend exposes the OpenAPI 3.0 specification as
+[JSON](http://localhost:8080/v3/api-docs) and
+[YAML](http://localhost:8080/v3/api-docs.yaml). Use it for request fields,
+response schemas, query parameters, and error contracts.
+
+| Method | Route | Authentication | Success |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/auth/register` | Public | `201` and an access token |
+| `POST` | `/api/v1/auth/login` | Public | `200` and an access token |
+| `POST` | `/api/v1/transactions` | Bearer token | `201` and the saved transaction |
+| `GET` | `/api/v1/transactions` | Bearer token | `200` and one page of history |
+
+### Date filters and sorting
+
+The default order is newest first. The API also accepts sorting by amount
+and supports ascending and descending order for either field. The page
+index starts at zero.
+
+| Query parameter | Behavior |
+| --- | --- |
+| `page` | Defaults to `0`, the first page. |
+| `size` | Defaults to `10` and accepts values from `1` to `50`. |
+| `sort` | Defaults to `createdAt,desc`. Use `createdAt` or `amount` with `asc` or `desc`. |
+| `startDate` and `endDate` | Optional UTC timestamps supplied together. |
+
+The API expects both date bounds as UTC timestamps when filtering. It includes
+records at the start boundary and excludes records at the end boundary. The
+UI converts the two selected calendar dates to the start of the first date
+and the start of the day after the last date. That includes both selected
+dates in the results.
+
+For example, selecting November 1 through November 30 includes transactions
+from November 1 at midnight UTC up to December 1 at midnight UTC. The same
+rule works when the start and end dates selected in the UI are the same day.
+An API client sends both timestamp bounds explicitly. Unknown or repeated
+query parameters return `400`.
+
+### Run the Postman collection
+
+1. Start the app and make sure the OpenAPI link above is reachable.
+2. Import [`postman_collection.json`](postman_collection.json) into Postman.
+3. Run the full collection in its defined order. Its default API base URL is
+   `http://127.0.0.1:8080/api/v1`.
+
+The collection generates local test credentials, captures a JWT, and reuses it
+for protected requests. It creates a user and a transaction that remain in the
+local database.
+
+| Folder | Requests | Coverage |
+| --- | ---: | --- |
+| Authentication | 2 | Registration and login |
+| Transactions | 6 | Create, list, paginate, sort by date or amount, and filter by date |
+| Error Scenarios | 6 | Wrong password, duplicate username, missing token, invalid amount, invalid IBAN, and invalid date range |
+
+The collection checks response statuses and selected response fields. To check
+isolation between accounts in the UI, follow the second-account check in
+[What to try](#what-to-try).
+
+Run the authentication folder before the transaction folder when running
+requests individually. The transaction calls reuse the token from login,
+and the history checks use the transaction created earlier in the collection.
+The date-range request prepares its own time window. OpenAPI is available
+before you create an account.
+
+## Technical decisions
+
+**Separate session state from server data.** Pinia handles whether a user is
+signed in and when the token expires. Vue Query handles which transaction
+history page is loaded and when it should refresh. This keeps login and logout
+separate from pagination and background requests.
+
+**Keep decimal amounts exact through display.** Java and PostgreSQL use
+decimal types. The API returns `amountExact` as a decimal string alongside
+the numeric `amount` field. This lets the frontend display all stored digits
+without rounding them through JavaScript's number representation.
+
+**Refresh after a confirmed save.** Creation waits for the backend result
+before refreshing the history. Automatic retry is disabled for creation
+because a network timeout can happen after PostgreSQL saved the entry.
+The UI asks the user to check the history before trying again.
+
+**Use the database for the work of listing transactions.** The repository
+queries with the current user's ID, filter, sort, and page. This gives every
+client the same ordering and keeps the browser from loading and storing an
+entire history to display one page. The index is designed for date-based
+access. The amount option uses the same pageable query with a different sort.
+
+**Serve the browser through one origin.** Nginx serves the compiled Vue
+application and proxies `/api/v1` to Spring Boot. It also serves the Vue
+entry page for browser routes such as `/transactions`, so direct links work.
+Postman can still use the backend's local port directly.
+
+**Build the frontend and backend in Docker.** Multi-stage builds separate
+compilation from the runtime images. The backend image runs the Java
+application as a non-root user. The frontend image runs Nginx with the
+compiled static files. The Maven Wrapper and npm lockfile supply the build's
+tooling and pinned frontend dependency resolution.
+
+## Known limitations and next steps
+
+These are the main trade-offs for the current scope of recording and
+reviewing transactions.
+
+- **Session persistence.** Reloading requires sign-in again. Signing out clears
+  the client session, while an issued token can remain valid until it expires.
+  A follow-up would be a persistent session using an `HttpOnly` cookie with
   CSRF protection.
-- Add idempotency keys so retrying a submission cannot create a duplicate
-  transaction.
+- **Safe retries.** After a timeout the user must check whether the transaction
+  was saved. An idempotency key would let the API recognize a repeat of the
+  same submission and return the original result.
+- **Amounts in different currencies.** Amount sorting compares the nominal
+  values as entered. A reporting feature would need to group totals by currency or
+  define an exchange-rate policy.
+- **Account-isolation coverage.** Postman covers protected routes and common
+  validation failures. The two-account check is manual. A useful next
+  automated check would create distinct transactions for two users and verify
+  that each authenticated history contains only that user's records.
+- **Very large histories.** Offset pagination is simple to use with numbered
+  pages and a total count. If measurements show slow deep pages, a cursor
+  based on creation time and ID would be a next step for the default order.
+
+The Compose configuration is meant for evaluation on the local machine. A
+deployment to a shared environment would need HTTPS and separate environment
+secrets. The database can stay on the private container network for that setup.
 
 ## Author
 
-Angel Araoz
-
-Software Engineer | Backend & Full-Stack Development
-
-- Portfolio: https://angelaraoz.dev
-- GitHub: https://github.com/Angel-cuba
-- LinkedIn: https://www.linkedin.com/in/angel-araoz/
+Angel Araoz · [Portfolio](https://angelaraoz.dev) ·
+[LinkedIn](https://www.linkedin.com/in/angel-araoz/)
